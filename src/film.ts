@@ -1594,6 +1594,7 @@ export class NoelCinemaFilm {
 
     const particleUniforms: Record<string, THREE.IUniform> = {
       uTime: { value: 0 },
+      uOpacity: { value: 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
     };
     const pMat = new THREE.ShaderMaterial({
@@ -1606,6 +1607,7 @@ export class NoelCinemaFilm {
         attribute float aSize;
         attribute float aPhase;
         uniform float uTime;
+        uniform float uOpacity;
         uniform float uPixelRatio;
         varying vec3 vColor;
         varying float vTwinkle;
@@ -1613,23 +1615,28 @@ export class NoelCinemaFilm {
           vColor = color;
           vTwinkle = 0.72 + 0.28 * sin(uTime * 4.5 + aPhase);
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * uPixelRatio * (76.0 / max(4.0, -mv.z)), 1.2, 11.0);
+          gl_PointSize = uOpacity > 0.01
+            ? clamp(aSize * uPixelRatio * (76.0 / max(4.0, -mv.z)), 1.2, 11.0)
+            : 0.0;
           gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
+        uniform float uOpacity;
         varying vec3 vColor;
         varying float vTwinkle;
         void main() {
+          if (uOpacity <= 0.01) discard;
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
           float core = exp(-d * d * 36.0);
           float halo = pow(max(0.0, 1.0 - d * 2.0), 2.5) * 0.38;
-          gl_FragColor = vec4(vColor, (core * 0.85 + halo) * vTwinkle * 0.44);
+          gl_FragColor = vec4(vColor, (core * 0.85 + halo) * vTwinkle * uOpacity * 0.44);
         }
       `
     });
     this.starMesh.add(new THREE.Points(pGeo, pMat));
+    this.starMesh.userData.wireMat = lineMat;
     this.starTopperGroup.add(this.starMesh);
 
     // 3. Ethereal Diamond Starburst & Refined Anamorphic Horizontal Gleam (subtle, never blobby!)
@@ -1680,6 +1687,7 @@ export class NoelCinemaFilm {
       `
     });
     this.starTopperGroup.add(new THREE.Mesh(new THREE.PlaneGeometry(11.5, 6.4), flareMat));
+    this.starTopperGroup.visible = false;
     this.starTopperGroup.scale.setScalar(0.001);
     return { flareUniforms, particleUniforms };
   }
@@ -2138,8 +2146,9 @@ export class NoelCinemaFilm {
       const giftScale = smoothstep(17.6, 20.8, t);
       this.giftsGroup.visible = giftScale > 0.02;
       if (this.giftsGroup.visible) {
-        this.giftsGroup.scale.setScalar(giftScale);
+        this.giftsGroup.scale.setScalar(0.35 + giftScale * 0.65);
         this.giftsUniforms.uTime.value = this.ambientTime;
+        this.giftsUniforms.uOpacity.value = giftScale * giftScale;
       }
 
       // Twin ascending molten-gold spiral ribbons tapering cleanly to the apex
@@ -2179,16 +2188,25 @@ export class NoelCinemaFilm {
         this.helixTrail.geometry.attributes.aAlpha.needsUpdate = true;
       }
 
-      // Radiant Filigree Stardust Star Topper facing camera smoothly
-      const topperScale = smoothstep(19.8, 20.6, t);
-      this.starTopperGroup.scale.setScalar(Math.max(0.001, topperScale));
-      const camYaw = Math.atan2(this.camera.position.x, this.camera.position.z);
-      this.starMesh.rotation.y = camYaw + Math.sin(this.ambientTime * 0.85) * 0.18;
-      this.starParticleUniforms.uTime.value = this.ambientTime;
+      // Radiant Filigree Stardust Star Topper (strictly hidden before ignition & smoothly opacity-faded — ZERO square particle clump!)
+      const topperScale = smoothstep(19.8, 20.7, t);
+      this.starTopperGroup.visible = topperScale > 0.015;
+      if (this.starTopperGroup.visible) {
+        this.starTopperGroup.scale.setScalar(0.45 + topperScale * 0.55);
+        const camYaw = Math.atan2(this.camera.position.x, this.camera.position.z);
+        this.starMesh.rotation.y = camYaw + Math.sin(this.ambientTime * 0.85) * 0.18;
+        this.starParticleUniforms.uTime.value = this.ambientTime;
+        this.starParticleUniforms.uOpacity.value = topperScale * topperScale;
+        const wireMat = this.starMesh.userData.wireMat as THREE.LineBasicMaterial | undefined;
+        if (wireMat) wireMat.opacity = 0.72 * topperScale;
 
-      this.flareUniforms.uTime.value = this.ambientTime;
-      const flashBoost = Math.exp(-Math.pow((t - 20.5) * 2.2, 2)) * 0.72;
-      this.flareUniforms.uPower.value = topperScale * 0.62 + flashBoost;
+        this.flareUniforms.uTime.value = this.ambientTime;
+        const flashBoost = Math.exp(-Math.pow((t - 20.5) * 2.2, 2)) * 0.72;
+        this.flareUniforms.uPower.value = topperScale * 0.62 + flashBoost;
+      } else {
+        this.starParticleUniforms.uOpacity.value = 0;
+        this.flareUniforms.uPower.value = 0;
+      }
 
       const worldAwaken = smoothstep(16.8, 21.4, t);
       this.forestUniforms.uTime.value = this.ambientTime;

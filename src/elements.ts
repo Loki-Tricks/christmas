@@ -444,6 +444,7 @@ export function createStardustGifts(): { group: THREE.Group; uniforms: Record<st
   const group = new THREE.Group();
   const uniforms: Record<string, THREE.IUniform> = {
     uTime: { value: 0 },
+    uOpacity: { value: 0 },
     uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
   };
 
@@ -567,13 +568,15 @@ export function createStardustGifts(): { group: THREE.Group; uniforms: Record<st
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uOpacity;
       varying vec3 vColor;
       varying float vTwinkle;
       void main() {
+        if (uOpacity <= 0.01) discard;
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
         float g = pow(max(0.0, 1.0 - d * 2.0), 2.2);
-        gl_FragColor = vec4(vColor, g * vTwinkle * 0.72);
+        gl_FragColor = vec4(vColor, g * vTwinkle * uOpacity * 0.72);
       }
     `
   });
