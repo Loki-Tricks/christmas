@@ -753,6 +753,272 @@ class ArticulatedReindeer {
   }
 }
 
+// ==================== ROYAL WINTER SANTA CLAUS (FATHER CHRISTMAS AT THE HELM) ====================
+// Sculpted in our signature black-gold & emerald royal palette with snowy-ivory fur trim,
+// flowing Father Christmas beard, wind-swept drooping Santa hat & bobbing pom-pom,
+// left hand firmly holding the golden reins, and right arm raised in a celebratory wave!
+class ArticulatedSanta {
+  public readonly root = new THREE.Group();
+  public readonly reinHandAnchor = new THREE.Object3D();
+  public readonly waveHandAnchor = new THREE.Object3D();
+
+  private bodyPivot = new THREE.Group();
+  private headPivot = new THREE.Group();
+  private hatTailPivot = new THREE.Group();
+  private leftArmPivot = new THREE.Group();
+  private rightArmPivot = new THREE.Group();
+  private rightForearmPivot = new THREE.Group();
+
+  constructor() {
+    this.root.add(this.bodyPivot);
+
+    // 1. Regal Broad-Shouldered Winter Coat (Deep Royal Emerald Velvet + Burnished Gold Contour)
+    const coatTorso = createSculptedLoft(
+      [
+        { x: 0, y: 0.00, z: -0.02, rx: 0.50, ry: 0.44, color: 0x0a5e40 },
+        { x: 0, y: 0.34, z: 0.06, rx: 0.58, ry: 0.50, color: 0x0e7450 }, // Warm jolly Father Christmas belly
+        { x: 0, y: 0.74, z: 0.04, rx: 0.55, ry: 0.42, color: 0x12845a },
+        { x: 0, y: 1.04, z: 0.00, rx: 0.46, ry: 0.30, color: 0xdca032 }
+      ],
+      680,
+      9001,
+      0.95,
+      true,
+      0xf6cf72,
+      0.28
+    );
+    this.bodyPivot.add(coatTorso);
+
+    // Plush Snowy-Ivory Fur Center Lapel & Shoulder Mantle Capelet Trim
+    const centerTrim = createFiligreeCurve(
+      [
+        new THREE.Vector3(0, 0.04, 0.44),
+        new THREE.Vector3(0, 0.38, 0.56),
+        new THREE.Vector3(0, 0.78, 0.48),
+        new THREE.Vector3(0, 1.04, 0.32)
+      ],
+      85,
+      0.13,
+      9002,
+      0xfffbf0,
+      1.08,
+      0.42
+    );
+    this.bodyPivot.add(centerTrim);
+
+    const shoulderFurPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      shoulderFurPts.push(new THREE.Vector3(Math.cos(a) * 0.52, 1.02 + Math.cos(a) * 0.04, Math.sin(a) * 0.36));
+    }
+    this.bodyPivot.add(createFiligreeCurve(shoulderFurPts, 130, 0.11, 9003, 0xfffcf2, 1.12, 0.48));
+
+    // Gilded Antique-Gold Belt & Luminous Ornate Buckle cinched around the waist
+    const beltPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      beltPts.push(new THREE.Vector3(Math.cos(a) * 0.59, 0.38, 0.06 + Math.sin(a) * 0.52));
+    }
+    this.bodyPivot.add(createFiligreeCurve(beltPts, 125, 0.06, 9004, 0xffdc7a, 1.05, 0.62));
+
+    const bucklePts = [
+      new THREE.Vector3(-0.14, 0.28, 0.59),
+      new THREE.Vector3(0.14, 0.28, 0.59),
+      new THREE.Vector3(0.14, 0.48, 0.59),
+      new THREE.Vector3(-0.14, 0.48, 0.59),
+      new THREE.Vector3(-0.14, 0.28, 0.59)
+    ];
+    this.bodyPivot.add(createFiligreeCurve(bucklePts, 48, 0.03, 9005, 0xfff6d4, 1.05, 0.80));
+
+    // 2. Head, Flowing Snowy-Ivory Father Christmas Beard & Iconic Wind-Swept Drooping Santa Hat!
+    this.headPivot.position.set(0, 1.22, 0.04);
+    this.bodyPivot.add(this.headPivot);
+
+    const head = createSculptedLoft(
+      [
+        { x: 0, y: -0.02, z: 0.00, rx: 0.20, ry: 0.20, color: 0xf6cf9a },
+        { x: 0, y: 0.16, z: 0.04, rx: 0.24, ry: 0.23, color: 0xffe4bc },
+        { x: 0, y: 0.32, z: 0.00, rx: 0.19, ry: 0.18, color: 0xffecd0 }
+      ],
+      195,
+      9006,
+      0.92,
+      false
+    );
+    this.headPivot.add(head);
+
+    // Luxurious Flowing Father Christmas Beard cascading gracefully down his chest
+    const beard = createSculptedLoft(
+      [
+        { x: 0, y: 0.08, z: 0.18, rx: 0.25, ry: 0.14, color: 0xfffdf6 },
+        { x: 0, y: -0.10, z: 0.28, rx: 0.27, ry: 0.16, color: 0xfff9ea },
+        { x: 0, y: -0.32, z: 0.30, rx: 0.21, ry: 0.13, color: 0xfff4da },
+        { x: 0, y: -0.52, z: 0.22, rx: 0.10, ry: 0.08, color: 0xffe8b8 }
+      ],
+      260,
+      9007,
+      1.04,
+      true,
+      0xfffdf5,
+      0.34
+    );
+    this.headPivot.add(beard);
+
+    // Sculpted Curled Handlebar Mustache
+    const mustache = createFiligreeCurve(
+      [
+        new THREE.Vector3(-0.22, 0.07, 0.24),
+        new THREE.Vector3(-0.08, 0.11, 0.28),
+        new THREE.Vector3(0.00, 0.10, 0.29),
+        new THREE.Vector3(0.08, 0.11, 0.28),
+        new THREE.Vector3(0.22, 0.07, 0.24)
+      ],
+      56,
+      0.055,
+      9008,
+      0xfffef8,
+      1.02,
+      0.52
+    );
+    this.headPivot.add(mustache);
+
+    // Iconic Plush Snowy-Ivory Fur Hat Brim Ring
+    const brimPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      brimPts.push(new THREE.Vector3(Math.cos(a) * 0.27, 0.31, Math.sin(a) * 0.26));
+    }
+    this.headPivot.add(createFiligreeCurve(brimPts, 125, 0.085, 9009, 0xfffef8, 1.15, 0.56));
+
+    // Iconic Sweeping Conical Santa Hat + Wind-Bobbing Pom-Pom!
+    this.hatTailPivot.position.set(0, 0.32, 0.0);
+    this.headPivot.add(this.hatTailPivot);
+
+    const hatCone = createSculptedLoft(
+      [
+        { x: 0, y: 0.00, z: 0.00, rx: 0.25, ry: 0.25, color: 0x0f7a54 },
+        { x: 0, y: 0.24, z: -0.08, rx: 0.20, ry: 0.20, color: 0x148c60 },
+        { x: 0, y: 0.46, z: -0.28, rx: 0.14, ry: 0.14, color: 0xdca032 },
+        { x: 0, y: 0.54, z: -0.58, rx: 0.08, ry: 0.08, color: 0xf4c864 },
+        { x: 0, y: 0.38, z: -0.84, rx: 0.04, ry: 0.04, color: 0xffe8a6 }
+      ],
+      245,
+      9010,
+      0.96,
+      true,
+      0xffe8a6,
+      0.42
+    );
+    this.hatTailPivot.add(hatCone);
+
+    // Fluffy Glowing Snowy-Ivory Pom-Pom at the drooping hat tip!
+    const pomPom = createSculptedLoft(
+      [
+        { x: 0, y: 0.30, z: -0.88, rx: 0.11, ry: 0.11, color: 0xfffef8 },
+        { x: 0, y: 0.38, z: -0.88, rx: 0.14, ry: 0.14, color: 0xfffcf2 },
+        { x: 0, y: 0.46, z: -0.88, rx: 0.10, ry: 0.10, color: 0xfff6dd }
+      ],
+      90,
+      9011,
+      1.15,
+      false
+    );
+    const pomGlow = createSoftStarGlow(0.46, 0xfff2cc, 0xffffff, 0.72);
+    pomGlow.position.set(0, 0.38, -0.88);
+    this.hatTailPivot.add(pomPom, pomGlow);
+
+    // 3. Left Arm: Reaching Forward Firmly Holding ALL 8 Dynamic Golden Reins!
+    this.leftArmPivot.position.set(-0.48, 0.96, 0.04);
+    this.bodyPivot.add(this.leftArmPivot);
+
+    const leftArm = createSculptedLoft(
+      [
+        { x: 0.00, y: 0.00, z: 0.00, rx: 0.16, ry: 0.16, color: 0x0f7650 },
+        { x: 0.06, y: -0.20, z: 0.38, rx: 0.14, ry: 0.14, color: 0x12845a },
+        { x: 0.24, y: -0.26, z: 0.78, rx: 0.12, ry: 0.12, color: 0xfffbf0 }, // Fur wrist cuff
+        { x: 0.30, y: -0.24, z: 0.94, rx: 0.10, ry: 0.10, color: 0xf6cf72 }  // Gilded driver glove
+      ],
+      175,
+      9012,
+      0.92,
+      true,
+      0xf6cf72,
+      0.26
+    );
+    this.leftArmPivot.add(leftArm);
+
+    this.reinHandAnchor.position.set(0.32, -0.23, 0.98);
+    const reinKnotGlow = createSoftStarGlow(0.42, 0xffd56e, 0xfff9e6, 0.65);
+    reinKnotGlow.position.copy(this.reinHandAnchor.position);
+    this.leftArmPivot.add(this.reinHandAnchor, reinKnotGlow);
+
+    // 4. Right Arm: Raised Heroically in a Joyful Father Christmas Wave!
+    this.rightArmPivot.position.set(0.48, 0.96, 0.04);
+    this.bodyPivot.add(this.rightArmPivot);
+
+    const rightUpper = createSculptedLoft(
+      [
+        { x: 0.00, y: 0.00, z: 0.00, rx: 0.16, ry: 0.16, color: 0x0f7650 },
+        { x: 0.24, y: 0.16, z: 0.10, rx: 0.14, ry: 0.14, color: 0x12845a },
+        { x: 0.44, y: 0.32, z: 0.16, rx: 0.12, ry: 0.12, color: 0x148c60 }
+      ],
+      105,
+      9013,
+      0.92,
+      true,
+      0xf6cf72,
+      0.24
+    );
+    this.rightArmPivot.add(rightUpper);
+
+    this.rightForearmPivot.position.set(0.44, 0.32, 0.16);
+    this.rightArmPivot.add(this.rightForearmPivot);
+
+    const rightForearm = createSculptedLoft(
+      [
+        { x: 0.00, y: 0.00, z: 0.00, rx: 0.12, ry: 0.12, color: 0x12845a },
+        { x: 0.08, y: 0.28, z: 0.08, rx: 0.13, ry: 0.13, color: 0xfffcf2 }, // Plush snowy fur cuff
+        { x: 0.11, y: 0.44, z: 0.12, rx: 0.10, ry: 0.10, color: 0xffe49c }  // Waving gloved hand
+      ],
+      110,
+      9014,
+      0.94,
+      true,
+      0xffe8a6,
+      0.30
+    );
+    this.rightForearmPivot.add(rightForearm);
+
+    this.waveHandAnchor.position.set(0.11, 0.48, 0.12);
+    const waveGlow = createSoftStarGlow(0.48, 0xffe08a, 0xfffcf2, 0.62);
+    waveGlow.position.copy(this.waveHandAnchor.position);
+    this.rightForearmPivot.add(this.waveHandAnchor, waveGlow);
+  }
+
+  public update(ambientTime: number): void {
+    // Jolly rhythmic breathing & aerodynamic lean forward into the winter sky
+    this.bodyPivot.position.y = Math.sin(ambientTime * 5.0) * 0.045;
+    this.bodyPivot.rotation.x = 0.08 + Math.sin(ambientTime * 2.5) * 0.045;
+
+    // Warm, charismatic head glance looking proudly ahead & slightly toward the camera
+    this.headPivot.rotation.y = Math.sin(ambientTime * 1.15) * 0.20;
+    this.headPivot.rotation.x = -0.05 + Math.cos(ambientTime * 2.4) * 0.05;
+
+    // Wind-whipped drooping Santa hat & bobbing pom-pom!
+    this.hatTailPivot.rotation.x = Math.sin(ambientTime * 6.2) * 0.14;
+    this.hatTailPivot.rotation.z = Math.cos(ambientTime * 4.8) * 0.12;
+
+    // Left driver hand gently tugs/guides the golden reins in sync with the reindeer gallop
+    this.leftArmPivot.rotation.x = Math.sin(ambientTime * 5.2) * 0.09;
+    this.leftArmPivot.rotation.y = Math.cos(ambientTime * 2.6) * 0.06;
+
+    // Right arm waves joyfully in a grand Father Christmas salute!
+    this.rightArmPivot.rotation.z = Math.sin(ambientTime * 2.4) * 0.12;
+    this.rightForearmPivot.rotation.z = -0.18 + Math.sin(ambientTime * 4.6) * 0.34;
+    this.rightForearmPivot.rotation.x = Math.cos(ambientTime * 4.6) * 0.12;
+  }
+}
+
 interface DynamicRein {
   deer: ArticulatedReindeer;
   isRight: boolean;
@@ -769,11 +1035,12 @@ export class ReindeerSleighRig {
   private deerList: ArticulatedReindeer[] = [];
   private runnerAnchors: THREE.Object3D[] = [];
   private sleighPivot = new THREE.Group();
+  private santa!: ArticulatedSanta;
   private sleighReinLeft = new THREE.Object3D();
   private sleighReinRight = new THREE.Object3D();
   private dynamicReins: DynamicRein[] = [];
 
-  // Animated billowing starlight cloak/ribbon streaming from the sleigh seat
+  // Animated billowing starlight cloak/ribbon streaming from Santa's shoulders
   private mantleGeo!: THREE.BufferGeometry;
   private mantleBasePos!: Float32Array;
 
@@ -784,6 +1051,7 @@ export class ReindeerSleighRig {
   private trailVel: Float32Array;
   private trailCursor = 0;
   private tmpVec = new THREE.Vector3();
+  private tmpHand = new THREE.Vector3();
   private tmpStart = new THREE.Vector3();
   private tmpEnd = new THREE.Vector3();
 
@@ -1078,8 +1346,13 @@ export class ReindeerSleighRig {
     );
     this.sleighPivot.add(giftGlow);
 
-    // 5. Flowing Starlight Cloak / Wind-Swept Ribbon streaming gracefully behind the sleigh seat!
-    const mCount = 260;
+    // 5. Royal Winter Santa Claus seated heroically at the sleigh helm (driving reins + joyful wave!)
+    this.santa = new ArticulatedSanta();
+    this.santa.root.position.set(0, 0.38, 0.14);
+    this.sleighPivot.add(this.santa.root);
+
+    // 6. Flowing Starlight Cloak streaming gracefully from Santa's broad shoulders over the backrest!
+    const mCount = 280;
     this.mantleBasePos = new Float32Array(mCount * 3);
     const mPos = new Float32Array(mCount * 3);
     const mCol = new Float32Array(mCount * 3);
@@ -1090,11 +1363,11 @@ export class ReindeerSleighRig {
     const cMix = new THREE.Color();
 
     for (let i = 0; i < mCount; i++) {
-      const u = mRand(); // 0 at seat shoulders -> 1 trailing behind
-      const v = (mRand() - 0.5) * 2.0; // left/right ribbon width
-      const bx = v * (0.36 + u * 0.48);
-      const by = 1.24 - u * 0.42 + Math.cos(v * 1.4) * 0.14;
-      const bz = -0.52 - u * 2.55;
+      const u = mRand(); // 0 at Santa's shoulders -> 1 trailing behind in winter wind
+      const v = (mRand() - 0.5) * 2.0; // left/right cape width
+      const bx = v * (0.44 + u * 0.56);
+      const by = 1.44 - u * 0.52 + Math.cos(v * 1.4) * 0.14;
+      const bz = -0.14 - u * 2.75;
       this.mantleBasePos[i * 3] = bx;
       this.mantleBasePos[i * 3 + 1] = by;
       this.mantleBasePos[i * 3 + 2] = bz;
@@ -1102,7 +1375,7 @@ export class ReindeerSleighRig {
       mPos[i * 3 + 1] = by;
       mPos[i * 3 + 2] = bz;
 
-      cMix.lerpColors(cGold, cJade, u * 0.35 + (Math.abs(v) > 0.72 ? 0.0 : 0.22));
+      cMix.lerpColors(cGold, cJade, u * 0.35 + (Math.abs(v) > 0.72 ? 0.0 : 0.24));
       mCol[i * 3] = cMix.r;
       mCol[i * 3 + 1] = cMix.g;
       mCol[i * 3 + 2] = cMix.b;
@@ -1213,22 +1486,45 @@ export class ReindeerSleighRig {
   }
 
   private updateDynamicRigDetails(ambientTime: number): void {
-    // 1. Update billowing starlight cloak behind the sleigh seat in rushing wind
+    // 1. Update billowing royal cape streaming from Santa's shoulders in rushing wind
     const mAttr = this.mantleGeo.attributes.position as THREE.BufferAttribute;
     const arr = mAttr.array as Float32Array;
     for (let i = 0; i < arr.length; i += 3) {
       const bx = this.mantleBasePos[i];
       const by = this.mantleBasePos[i + 1];
       const bz = this.mantleBasePos[i + 2];
-      const tailDist = Math.max(0, -0.52 - bz) / 2.55;
-      arr[i] = bx + Math.sin(ambientTime * 6.5 - tailDist * 5.2 + by * 2.0) * 0.24 * tailDist;
-      arr[i + 1] = by + Math.cos(ambientTime * 5.8 - tailDist * 4.6 + bx * 2.5) * 0.16 * tailDist;
+      const tailDist = Math.max(0, -0.14 - bz) / 2.75;
+      arr[i] = bx + Math.sin(ambientTime * 6.5 - tailDist * 5.2 + by * 2.0) * 0.26 * tailDist;
+      arr[i + 1] = by + Math.cos(ambientTime * 5.8 - tailDist * 4.6 + bx * 2.5) * 0.18 * tailDist;
       arr[i + 2] = bz;
     }
     mAttr.needsUpdate = true;
 
-    // 2. Update all 8 catenary golden reins in root-local coordinates so they STAY LOCKED to galloping collars!
+    // 2. Update all 8 golden reins in root-local space: Santa's gloved driver hand -> sleigh prow ring -> galloping collar!
     const invRoot = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
+    this.santa.reinHandAnchor.getWorldPosition(this.tmpHand).applyMatrix4(invRoot);
+
+    const sampleReinPoint = (u: number, phase: number, sag: number): [number, number, number] => {
+      // First 16% runs tautly from Santa's gloved hand to the gilded sleigh prow ring;
+      // remaining 84% sweeps forward in a graceful wind-rippled catenary to each reindeer's collar!
+      if (u <= 0.16) {
+        const k = u / 0.16;
+        return [
+          THREE.MathUtils.lerp(this.tmpHand.x, this.tmpStart.x, k),
+          THREE.MathUtils.lerp(this.tmpHand.y, this.tmpStart.y, k) + Math.sin(k * Math.PI) * 0.06,
+          THREE.MathUtils.lerp(this.tmpHand.z, this.tmpStart.z, k)
+        ];
+      }
+      const f = (u - 0.16) / 0.84;
+      const catenary = 4.0 * f * (1.0 - f);
+      const ripple = Math.sin(ambientTime * 7.2 - f * 6.2 + phase) * 0.055 * catenary;
+      return [
+        THREE.MathUtils.lerp(this.tmpStart.x, this.tmpEnd.x, f) + ripple * 0.6,
+        THREE.MathUtils.lerp(this.tmpStart.y, this.tmpEnd.y, f) - sag * catenary + ripple,
+        THREE.MathUtils.lerp(this.tmpStart.z, this.tmpEnd.z, f)
+      ];
+    };
+
     for (const r of this.dynamicReins) {
       r.sleighAnchor.getWorldPosition(this.tmpStart).applyMatrix4(invRoot);
       const collarAnchor = r.isRight ? r.deer.collarRightAnchor : r.deer.collarLeftAnchor;
@@ -1240,11 +1536,7 @@ export class ReindeerSleighRig {
 
       for (let i = 0; i < lineCount; i++) {
         const u = i / (lineCount - 1);
-        const catenary = 4.0 * u * (1.0 - u);
-        const ripple = Math.sin(ambientTime * 7.2 - u * 6.2 + r.phase) * 0.055 * catenary;
-        const x = THREE.MathUtils.lerp(this.tmpStart.x, this.tmpEnd.x, u) + ripple * 0.6;
-        const y = THREE.MathUtils.lerp(this.tmpStart.y, this.tmpEnd.y, u) - sag * catenary + ripple;
-        const z = THREE.MathUtils.lerp(this.tmpStart.z, this.tmpEnd.z, u);
+        const [x, y, z] = sampleReinPoint(u, r.phase, sag);
         r.lineAttr.setXYZ(i, x, y, z);
       }
       r.lineAttr.needsUpdate = true;
@@ -1252,11 +1544,7 @@ export class ReindeerSleighRig {
       const spCount = r.sparkAttr.count;
       for (let i = 0; i < spCount; i++) {
         const u = (i + 0.5) / spCount;
-        const catenary = 4.0 * u * (1.0 - u);
-        const ripple = Math.sin(ambientTime * 7.2 - u * 6.2 + r.phase) * 0.055 * catenary;
-        const x = THREE.MathUtils.lerp(this.tmpStart.x, this.tmpEnd.x, u) + ripple * 0.6;
-        const y = THREE.MathUtils.lerp(this.tmpStart.y, this.tmpEnd.y, u) - sag * catenary + ripple;
-        const z = THREE.MathUtils.lerp(this.tmpStart.z, this.tmpEnd.z, u);
+        const [x, y, z] = sampleReinPoint(u, r.phase, sag);
         r.sparkAttr.setXYZ(i, x, y, z);
       }
       r.sparkAttr.needsUpdate = true;
@@ -1320,11 +1608,19 @@ export class ReindeerSleighRig {
     for (const deer of this.deerList) {
       deer.updateGallop(ambientTime * 1.12);
     }
+    this.santa.update(ambientTime);
     this.sleighPivot.rotation.x = Math.sin(ambientTime * 5.0) * 0.045;
     this.sleighPivot.rotation.z = Math.cos(ambientTime * 4.2) * 0.055;
 
     this.root.updateMatrixWorld(true);
     this.updateDynamicRigDetails(ambientTime);
+
+    // Subtle trail of golden magic stardust drifting from Santa's waving hand!
+    if (Math.random() < 0.45) {
+      this.santa.waveHandAnchor.getWorldPosition(this.tmpVec);
+      this.emitSpark(this.tmpVec, false);
+      dirty = true;
+    }
 
     for (const anchor of this.runnerAnchors) {
       anchor.getWorldPosition(this.tmpVec);
@@ -1376,11 +1672,18 @@ export class ReindeerSleighRig {
       for (const deer of this.deerList) {
         deer.updateGallop(ambientTime);
       }
+      this.santa.update(ambientTime);
       this.sleighPivot.rotation.x = Math.sin(ambientTime * 4.5) * 0.04;
       this.sleighPivot.rotation.z = Math.cos(ambientTime * 3.8) * 0.05;
 
       this.root.updateMatrixWorld(true);
       this.updateDynamicRigDetails(ambientTime);
+
+      if (Math.random() < 0.42) {
+        this.santa.waveHandAnchor.getWorldPosition(this.tmpVec);
+        this.emitSpark(this.tmpVec, false);
+        dirty = true;
+      }
 
       for (const anchor of this.runnerAnchors) {
         anchor.getWorldPosition(this.tmpVec);
