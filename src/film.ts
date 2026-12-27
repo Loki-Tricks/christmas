@@ -150,10 +150,10 @@ function buildSceneRigs(): Record<SceneId, SceneCameraRig> {
     2: {
       posCurve: new THREE.CatmullRomCurve3(
         [
-          new THREE.Vector3(17.2, 1.3, -2.2),  // Grand broadside showcasing full staggered V-formation & galloping stride
-          new THREE.Vector3(15.6, 1.9, 5.2),   // Smooth forward acceleration alongside antlers
-          new THREE.Vector3(12.2, 3.2, 11.4),  // Heroic front-right 3/4 profile with generous sky headroom
-          new THREE.Vector3(6.8, 4.5, 14.6)    // Graceful elevated sweep watching the team bank into the cloud dive
+          new THREE.Vector3(19.6, 1.4, -2.4),  // Grand broadside framing full 4-stag royal tandem + baroque sleigh & billowing cloak
+          new THREE.Vector3(17.6, 2.2, 5.8),   // Smooth forward acceleration alongside gilded antlers & dynamic reins
+          new THREE.Vector3(13.8, 3.5, 12.6),  // Heroic front-right 3/4 profile with generous sky headroom
+          new THREE.Vector3(7.8, 4.9, 16.0)    // Graceful elevated sweep watching the team bank into the cloud dive
         ],
         false,
         'centripetal',
@@ -161,10 +161,10 @@ function buildSceneRigs(): Record<SceneId, SceneCameraRig> {
       ),
       lookCurve: new THREE.CatmullRomCurve3(
         [
-          new THREE.Vector3(0.0, 0.6, 1.2),
-          new THREE.Vector3(0.0, 0.8, 1.6),
-          new THREE.Vector3(0.0, 0.8, 1.8),
-          new THREE.Vector3(0.0, -0.4, 2.2)
+          new THREE.Vector3(0.0, 0.7, 1.6),
+          new THREE.Vector3(0.0, 0.9, 2.1),
+          new THREE.Vector3(0.0, 0.9, 2.4),
+          new THREE.Vector3(0.0, -0.3, 2.8)
         ],
         false,
         'centripetal',
@@ -2330,6 +2330,7 @@ export class NoelCinemaFilm {
     this.nebulaScene.setPixelRatio(pr);
     this.cloudSeaScene.setPixelRatio(pr);
     this.willowFireworks.setPixelRatio(pr);
+    this.reindeerRig.setPixelRatio(pr);
     this.treeUniforms.uPixelRatio.value = pr;
     this.treeReflectionUniforms.uPixelRatio.value = pr;
     this.treeGlintsUniforms.uPixelRatio.value = pr;
