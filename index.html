@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NOËL · 圣夜黑金圣诞短片</title>
+</head>
+<body>
+  <main class="cinema-viewport" id="cinemaViewport">
+    <!-- Pure 16:9 Widescreen Cinema Frame -->
+    <div class="cinema-frame" id="cinemaFrame" aria-label="16:9 纯代码圣诞电影画面"></div>
+
+    <!-- Subtle Bottom-Letterbox Cinema Transport Bar (Auto-hides while watching) -->
+    <div class="player-bar" id="playerBar" role="region" aria-label="影片播控栏">
+      <div class="progress-track" id="progressTrack" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="36" aria-valuenow="0" tabindex="0">
+        <div class="progress-fill" id="progressFill"></div>
+        <span class="chapter-tick" style="left: 20.83%" title="场景二 · 极光云海驰骋"></span>
+        <span class="chapter-tick" style="left: 36.11%" title="场景三 · 冰晶圣域生长"></span>
+        <span class="chapter-tick" style="left: 58.33%" title="场景四 · 圣夜礼赞终章"></span>
+      </div>
+
+      <div class="bar-controls">
+        <div class="bar-left">
+          <button class="bar-btn" id="btnPlayPause" type="button" aria-label="播放或暂停">
+            <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4.5" width="4" height="15" rx="1.2" />
+              <rect x="14" y="4.5" width="4" height="15" rx="1.2" />
+            </svg>
+            <svg id="iconPlay" class="is-hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M7 4.8v14.4L19.2 12 7 4.8z" />
+            </svg>
+          </button>
+
+          <button class="bar-btn" id="btnReplay" type="button" title="从头重播" aria-label="从头重播">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+
+          <span class="timecode" id="timecode">00:00 / 00:36</span>
+          <span class="scene-caption" id="sceneCaption">场景一 · 星海之诞</span>
+        </div>
+
+        <div class="bar-right">
+          <button class="bar-pill" id="btnSound" type="button" title="开启或关闭电影配乐">
+            <svg id="iconSoundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <line x1="22" y1="9" x2="16" y2="15" />
+              <line x1="16" y1="9" x2="22" y2="15" />
+            </svg>
+            <svg id="iconSoundOn" class="is-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M18.8 5.8a9 9 0 0 1 0 12.4" />
+            </svg>
+            <span id="soundLabel">开启配乐</span>
+          </button>
+
+          <button class="bar-pill is-gold" id="btnExport" type="button" title="从头录制完整 36 秒高清视频并自动下载">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12" />
+              <path d="M7 10l5 5 5-5" />
+              <path d="M4 20h16" />
+            </svg>
+            <span id="exportLabel">导出视频</span>
+          </button>
+
+          <button class="bar-btn" id="btnFullscreen" type="button" title="全屏观影" aria-label="全屏观影">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Notice -->
+    <div class="cinema-toast" id="cinemaToast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

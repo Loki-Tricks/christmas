@@ -1,0 +1,20 @@
+{
+  "name": "christmas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NOËL — A pure-code 16:9 WebGL2 Christmas short film featuring 4 scenes, articulated galloping particle reindeer, volumetric aurora clouds, and a procedural orchestral score.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc && vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.1.0"
+  }
+}
