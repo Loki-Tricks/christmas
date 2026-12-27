@@ -267,10 +267,13 @@ function createTitleTexture(
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
 
-  // Subtle dark radial velvet scrim behind opening title so text pops crisply over any starfield
+  // Subtle dark radial velvet scrim so typography pops crisply over nebulae, fireworks, or snow
   if (darkBackdropGlow) {
-    const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * 0.44);
-    bg.addColorStop(0, 'rgba(2, 6, 8, 0.56)');
+    const cx = align === 'center' ? w / 2 : w * 0.40;
+    const radius = align === 'center' ? w * 0.44 : w * 0.48;
+    const bg = ctx.createRadialGradient(cx, h * 0.50, 36, cx, h * 0.50, radius);
+    bg.addColorStop(0, align === 'center' ? 'rgba(2, 6, 8, 0.56)' : 'rgba(2, 6, 8, 0.46)');
+    bg.addColorStop(0.62, align === 'center' ? 'rgba(2, 6, 8, 0.22)' : 'rgba(2, 6, 8, 0.16)');
     bg.addColorStop(1, 'rgba(2, 6, 8, 0.0)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
@@ -293,7 +296,7 @@ function createTitleTexture(
   grad.addColorStop(0.45, '#f6cf7e');
   grad.addColorStop(1, '#c88b26');
   ctx.fillStyle = grad;
-  ctx.font = '400 110px "Snell Roundhand", "Apple Chancery", "New York", Georgia, serif';
+  ctx.font = '400 116px "Great Vibes", "Snell Roundhand", "Apple Chancery", "New York", Georgia, serif';
   ctx.fillText(primary, x, h * 0.46);
 
   ctx.shadowBlur = 10;
@@ -446,6 +449,8 @@ export class NoelCinemaFilm {
   private ambientTime = 0;
   private playing = true;
   private ended = false;
+  private pausedByVisibility = false;
+  private isExportSizeLocked = false;
   private triggeredEvents = new Set<string>();
   private shockwaveEnergy = 0;
 
@@ -520,9 +525,9 @@ export class NoelCinemaFilm {
     openPlane.position.set(0, 0.27, 1);
     this.hudScene.add(openPlane);
 
-    // Finale title placed cleanly on right-third (x = 0.51) with zero overlap
+    // Finale title placed cleanly on right-third (x = 0.51) with subtle dark radial velvet scrim
     this.endTitleMat = new THREE.MeshBasicMaterial({
-      map: createTitleTexture('Merry Christmas', '愿 冬 夜 星 光 与 暖 意 常 伴', '2 0 2 6  ·  1 2  ·  2 5', 'left', false),
+      map: createTitleTexture('Merry Christmas', '愿 冬 夜 星 光 与 暖 意 常 伴', '2 0 2 6  ·  1 2  ·  2 5', 'left', true),
       transparent: true,
       opacity: 0,
       depthTest: false
@@ -530,6 +535,20 @@ export class NoelCinemaFilm {
     const endPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.57), this.endTitleMat);
     endPlane.position.set(0.51, 0.04, 1);
     this.hudScene.add(endPlane);
+
+    // Re-bake calligraphic titles once webfont ("Great Vibes") finishes loading for identical cross-platform elegance
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        const oldOpen = this.openTitleMat.map;
+        const oldEnd = this.endTitleMat.map;
+        this.openTitleMat.map = createTitleTexture('Winter Eve', '圣 夜 序 曲', 'N O Ë L  ·  2 0 2 6', 'center', true);
+        this.endTitleMat.map = createTitleTexture('Merry Christmas', '愿 冬 夜 星 光 与 暖 意 常 伴', '2 0 2 6  ·  1 2  ·  2 5', 'left', true);
+        this.openTitleMat.needsUpdate = true;
+        this.endTitleMat.needsUpdate = true;
+        oldOpen?.dispose();
+        oldEnd?.dispose();
+      });
+    }
 
     // Optical Champagne-Gold Mist Scene Transitions
     this.transitionFlareMat = new THREE.ShaderMaterial({
@@ -663,6 +682,7 @@ export class NoelCinemaFilm {
     this.sceneRigs[1].lookCurve.getPoint(0, this.smoothCamLook);
 
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     this.handleResize();
     this.animate();
   }
@@ -814,19 +834,25 @@ export class NoelCinemaFilm {
 
           void main() {
             if (uIntensity <= 0.005) discard;
-            float r1 = noise(vec2(vUv.x * 16.0 + uTime * 0.11 + uPhase, vUv.y * 2.4));
-            float r2 = noise(vec2(vUv.x * 28.0 - uTime * 0.18 + uPhase, vUv.y * 3.6));
-            float curtain = smoothstep(0.28, 0.94, r1 * 0.65 + r2 * 0.55);
-            float fadeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-            float fadeY = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.22, vUv.y);
+            // Silky vertical Nordic aurora rays with luminous lower skirt tapering softly upward
+            float wave = sin(vUv.x * 10.0 + uTime * 0.18 + uPhase) * 0.09;
+            float y = clamp(vUv.y + wave, 0.0, 1.0);
+            float rFine = noise(vec2(vUv.x * 44.0 + uTime * 0.11 + uPhase, y * 0.85));
+            float rMicro = noise(vec2(vUv.x * 82.0 - uTime * 0.17 + uPhase * 1.3, y * 1.15));
+            float rFold = noise(vec2(vUv.x * 11.0 + uTime * 0.06 + uPhase, y * 0.5));
+            float curtain = pow(clamp(rFine * 0.58 + rMicro * 0.42, 0.0, 1.0), 1.48) * (0.42 + 0.58 * rFold);
 
-            vec3 deepEmerald = vec3(0.012, 0.22, 0.11);
-            vec3 jadeGreen = vec3(0.028, 0.36, 0.17);
-            vec3 warmGold = vec3(0.75, 0.50, 0.12);
-            vec3 col = mix(deepEmerald, jadeGreen, vUv.y);
-            col = mix(col, warmGold, smoothstep(0.50, 0.92, r2) * 0.54);
+            float fadeX = smoothstep(0.0, 0.20, vUv.x) * smoothstep(1.0, 0.80, vUv.x);
+            float skirt = smoothstep(0.0, 0.17, y) * exp(-max(0.0, y - 0.15) * 2.5);
+            float goldRibbon = smoothstep(0.10, 0.28, y) * smoothstep(0.65, 0.20, y);
 
-            float alpha = curtain * fadeX * fadeY * uIntensity * 0.28;
+            vec3 deepEmerald = vec3(0.010, 0.26, 0.14);
+            vec3 jadeGreen = vec3(0.045, 0.48, 0.28);
+            vec3 warmGold = vec3(0.88, 0.62, 0.18);
+            vec3 col = mix(jadeGreen, deepEmerald, smoothstep(0.14, 0.72, y));
+            col = mix(col, warmGold, smoothstep(0.46, 0.88, rMicro) * (0.24 + 0.52 * goldRibbon));
+
+            float alpha = (0.18 + curtain * 0.92) * skirt * fadeX * uIntensity * 0.34;
             gl_FragColor = vec4(max(vec3(0.0), col), alpha);
           }
         `
@@ -1389,7 +1415,7 @@ export class NoelCinemaFilm {
     const gPh = new Float32Array(gCount);
     const gCol = new Float32Array(gCount * 3);
     const gRand = mulberry32(88992026);
-    const cGoldJewel = new THREE.Color(0xfff1c4);
+    const cGoldJewel = new THREE.Color(0xffe7a8);
     const cEmeraldJewel = new THREE.Color(0x6ee7b7);
 
     for (let i = 0; i < gCount; i++) {
@@ -1442,7 +1468,7 @@ export class NoelCinemaFilm {
           vSpark = reveal * (0.18 + 0.82 * uIgnite) * (0.28 + 0.72 * wave);
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_PointSize = vSpark > 0.02
-            ? clamp((18.0 + wave * 16.0) * uPixelRatio * (18.0 / max(5.0, -mv.z)), 5.0, 34.0)
+            ? clamp((13.0 + wave * 11.0) * uPixelRatio * (17.0 / max(5.0, -mv.z)), 4.0, 23.0)
             : 0.0;
           gl_Position = projectionMatrix * mv;
         }
@@ -1455,11 +1481,12 @@ export class NoelCinemaFilm {
           vec2 uv = gl_PointCoord - 0.5;
           float d = length(uv);
           if (d > 0.5) discard;
-          float core = exp(-d * d * 68.0);
-          float h = exp(-abs(uv.y) * 34.0) * exp(-abs(uv.x) * 5.2) * 0.75;
-          float v = exp(-abs(uv.x) * 34.0) * exp(-abs(uv.y) * 5.2) * 0.75;
-          float halo = pow(max(0.0, 1.0 - d * 2.0), 2.8) * 0.25;
-          gl_FragColor = vec4(vColor, (core + h + v + halo) * vSpark * 0.85);
+          // Razor-crisp haute-joaillerie 4-point diamond starlight (zero muddy gray-white fog blobs!)
+          float core = exp(-d * d * 96.0);
+          float h = exp(-abs(uv.y) * 44.0) * exp(-abs(uv.x) * 4.8) * 0.84;
+          float v = exp(-abs(uv.x) * 44.0) * exp(-abs(uv.y) * 4.8) * 0.84;
+          float halo = pow(max(0.0, 1.0 - d * 2.0), 3.4) * 0.12;
+          gl_FragColor = vec4(vColor, (core * 0.86 + h + v + halo) * vSpark * 0.74);
         }
       `
     });
@@ -1796,11 +1823,14 @@ export class NoelCinemaFilm {
       return;
     }
     this.playing = true;
+    this.lastTick = performance.now();
+    this.score.resume(this.filmTime);
     this.notifyUI();
   }
 
   public pause(): void {
     this.playing = false;
+    this.score.suspend();
     this.notifyUI();
   }
 
@@ -1860,11 +1890,20 @@ export class NoelCinemaFilm {
       return false;
     }
     await this.score.enable();
+    // Temporarily lock WebGL backing buffer to crisp 1920x1080 (keeping CSS 16:9 viewport scaling)
+    this.isExportSizeLocked = true;
+    this.setRenderResolution(1920, 1080, 1);
     this.replay();
     const ok = this.exporter.start(this.canvas, this.score.getAudioStream(), () => {
+      this.isExportSizeLocked = false;
+      this.handleResize();
       this.notifyUI();
       onDone?.();
     });
+    if (!ok) {
+      this.isExportSizeLocked = false;
+      this.handleResize();
+    }
     this.notifyUI();
     return ok;
   }
@@ -2280,17 +2319,14 @@ export class NoelCinemaFilm {
     }
   };
 
-  private handleResize = (): void => {
-    const parent = this.canvas.parentElement;
-    if (!parent) return;
-    const w = Math.max(1, parent.clientWidth);
-    const h = Math.max(1, parent.clientHeight);
+  private setRenderResolution(w: number, h: number, pr: number): void {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
-    const pr = Math.min(window.devicePixelRatio, 2);
     this.nebulaScene.setPixelRatio(pr);
     this.cloudSeaScene.setPixelRatio(pr);
     this.willowFireworks.setPixelRatio(pr);
@@ -2303,11 +2339,35 @@ export class NoelCinemaFilm {
     this.fireflyOrbs.uniforms.uPixelRatio.value = pr;
     this.giftsUniforms.uPixelRatio.value = pr;
     this.snowUniforms.uPixelRatio.value = pr;
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (this.exporter.isExporting()) return;
+    if (document.hidden) {
+      if (this.playing && !this.ended) {
+        this.pausedByVisibility = true;
+        this.pause();
+      }
+    } else if (this.pausedByVisibility) {
+      this.pausedByVisibility = false;
+      this.play();
+    }
+  };
+
+  private handleResize = (): void => {
+    if (this.isExportSizeLocked) return;
+    const parent = this.canvas.parentElement;
+    if (!parent) return;
+    const w = Math.max(1, parent.clientWidth);
+    const h = Math.max(1, parent.clientHeight);
+    const pr = Math.min(window.devicePixelRatio, 2);
+    this.setRenderResolution(w, h, pr);
   };
 
   public dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.score.disable();
     this.exporter.stop();
     this.renderer.dispose();

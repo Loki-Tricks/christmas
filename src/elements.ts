@@ -11,7 +11,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-// ==================== 1. LUMINOUS CRESCENT MOON & SOFT HALO ====================
+// ==================== 1. LUMINOUS CRESCENT MOON WITH LUNAR MARIA & EARTHSHINE ====================
 export function createCrescentMoon(): { group: THREE.Group; uniforms: Record<string, THREE.IUniform> } {
   const group = new THREE.Group();
   const uniforms: Record<string, THREE.IUniform> = {
@@ -19,7 +19,7 @@ export function createCrescentMoon(): { group: THREE.Group; uniforms: Record<str
     uOpacity: { value: 1.0 }
   };
 
-  // Pure procedural antialiased crescent moon + atmospheric misty moonbeam halo (zero hard edges!)
+  // Procedural antialiased crescent moon with delicate lunar maria, subtle earthshine sphere, & atmospheric mist
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -29,7 +29,6 @@ export function createCrescentMoon(): { group: THREE.Group; uniforms: Record<str
       varying vec2 vUv;
       void main() {
         vUv = uv;
-        // Billboard facing camera softly
         vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         mvCenter.xy += position.xy;
         gl_Position = projectionMatrix * mvCenter;
@@ -39,29 +38,68 @@ export function createCrescentMoon(): { group: THREE.Group; uniforms: Record<str
       uniform float uTime;
       uniform float uOpacity;
       varying vec2 vUv;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = p * 2.04 + vec2(4.2, 1.9);
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
         vec2 p = (vUv - 0.5) * 2.0;
         float d = length(p);
         if (d >= 1.0) discard;
 
-        // Crisp illuminated silver-gold crescent disk
-        float rOuter = 0.25;
+        // Main lunar disk & graceful shadow cut for slender waxing crescent
+        float rOuter = 0.245;
         float dMain = length(p);
-        float dCut = length(p - vec2(0.115, 0.065));
-        float mainDisk = smoothstep(rOuter + 0.012, rOuter - 0.012, dMain);
-        float cutDisk = smoothstep(rOuter * 0.88 + 0.014, rOuter * 0.88 - 0.014, dCut);
+        float dCut = length(p - vec2(0.112, 0.062));
+        float mainDisk = smoothstep(rOuter + 0.010, rOuter - 0.010, dMain);
+        float cutDisk = smoothstep(rOuter * 0.89 + 0.015, rOuter * 0.89 - 0.015, dCut);
         float crescent = clamp(mainDisk - cutDisk, 0.0, 1.0);
 
-        // Soft lunar mist halo fading smoothly to 0 well before quad edge
-        float edgeMask = smoothstep(1.0, 0.28, d);
-        float innerHalo = exp(-d * 4.2) * 0.42 * edgeMask;
-        float outerMist = exp(-d * 1.9) * 0.14 * edgeMask;
-        float shimmer = 0.94 + 0.06 * sin(uTime * 1.1);
+        // Subtle lunar maria surface variation & sunlit outer limb sheen
+        float maria = fbm(p * 11.0 + vec2(2.3, 1.1));
+        float surfaceShade = 0.82 + 0.24 * smoothstep(0.28, 0.78, maria);
+        float rimGlow = smoothstep(rOuter * 0.72, rOuter, dMain) * crescent * 0.26;
 
-        vec3 moonCol = vec3(1.0, 0.95, 0.82);
-        vec3 haloCol = vec3(0.76, 0.84, 0.78);
-        vec3 col = mix(haloCol, moonCol, clamp(crescent * 1.2 + innerHalo, 0.0, 1.0));
-        float alpha = (crescent * 0.96 + innerHalo + outerMist) * uOpacity * shimmer;
+        // Whisper-soft earthshine on the shadowed lunar hemisphere so it reads as a true celestial sphere
+        float earthshine = mainDisk * (1.0 - crescent) * (0.045 + 0.025 * maria);
+        float earthRim = smoothstep(rOuter * 0.84, rOuter, dMain) * mainDisk * (1.0 - crescent) * 0.04;
+
+        // Atmospheric winter mist drifting gently across the moonbeam halo
+        float mistNoise = 0.82 + 0.18 * fbm(p * 3.4 + vec2(uTime * 0.04, -uTime * 0.02));
+        float edgeMask = smoothstep(1.0, 0.26, d);
+        float innerHalo = exp(-d * 4.8) * 0.34 * edgeMask * mistNoise;
+        float outerMist = exp(-d * 2.1) * 0.11 * edgeMask * mistNoise;
+        float shimmer = 0.95 + 0.05 * sin(uTime * 0.9);
+
+        vec3 moonCol = vec3(1.0, 0.94, 0.80) * surfaceShade + vec3(0.14, 0.10, 0.04) * rimGlow;
+        vec3 earthCol = vec3(0.36, 0.50, 0.46);
+        vec3 haloCol = vec3(0.70, 0.82, 0.76);
+
+        vec3 col = mix(haloCol, moonCol, clamp(crescent * 1.25 + innerHalo * 0.65, 0.0, 1.0));
+        col = mix(col, earthCol, clamp((earthshine + earthRim) * 8.0, 0.0, 0.65));
+
+        float alpha = (crescent * 0.95 + earthshine + earthRim + innerHalo + outerMist) * uOpacity * shimmer;
         gl_FragColor = vec4(col, alpha);
       }
     `
@@ -74,140 +112,140 @@ export function createCrescentMoon(): { group: THREE.Group; uniforms: Record<str
   return { group, uniforms };
 }
 
-// ==================== 2. SCULPTED 3D CRYSTALLINE SNOWFLAKES ====================
+// ==================== 2. FEATHERED CHAMPAGNE-CRYSTAL BOKEH SNOWFLAKES ====================
+// Soft shader-sculpted 6-fold snow crystals with warm champagne-pearl bokeh glow (zero harsh CAD wireframe lines!)
 interface CrystalFlake {
-  mesh: THREE.Group;
+  mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
   baseX: number;
   baseZ: number;
   startY: number;
   fallSpeed: number;
-  rotSpeedX: number;
-  rotSpeedY: number;
-  rotSpeedZ: number;
+  rotSpeed: number;
   phase: number;
 }
 
 export class CrystallineSnowflakeSystem {
   public readonly group = new THREE.Group();
   private flakes: CrystalFlake[] = [];
-  private sharedGeo: THREE.BufferGeometry;
-  private sharedMat: THREE.LineBasicMaterial;
-  private sparkleGeo: THREE.BufferGeometry;
-  private sparkleMat: THREE.ShaderMaterial;
+  private sharedGeo: THREE.PlaneGeometry;
 
-  constructor(count = 16) {
-    // Build a refined 6-fold geometric crystalline snowflake wireframe + sparkling crystal nodes
-    const linePts: number[] = [];
-    const nodePts: number[] = [];
-
-    for (let arm = 0; arm < 6; arm++) {
-      const a = (arm / 6) * Math.PI * 2;
-      const cos = Math.cos(a);
-      const sin = Math.sin(a);
-      const rot = (lx: number, ly: number): [number, number] => [lx * cos - ly * sin, lx * sin + ly * cos];
-
-      // Main radial crystal spine
-      const [ex, ey] = rot(1.0, 0);
-      linePts.push(0, 0, 0, ex, ey, 0);
-      nodePts.push(ex, ey, 0);
-
-      // 3 pairs of delicate 60-degree crystal dendrites
-      const branches = [
-        { o: 0.34, len: 0.32 },
-        { o: 0.58, len: 0.28 },
-        { o: 0.78, len: 0.16 }
-      ];
-      for (const b of branches) {
-        const [ox, oy] = rot(b.o, 0);
-        for (const side of [-1, 1]) {
-          const ba = side * (Math.PI / 3);
-          const bx = b.o + Math.cos(ba) * b.len;
-          const by = Math.sin(ba) * b.len;
-          const [tx, ty] = rot(bx, by);
-          linePts.push(ox, oy, 0, tx, ty, 0);
-          nodePts.push(tx, ty, 0);
-        }
-      }
-
-      // Inner hexagonal crystal filigree ring
-      const na = ((arm + 1) / 6) * Math.PI * 2;
-      const ringR = 0.28;
-      linePts.push(
-        Math.cos(a) * ringR, Math.sin(a) * ringR, 0,
-        Math.cos(na) * ringR, Math.sin(na) * ringR, 0
-      );
-    }
-
-    this.sharedGeo = new THREE.BufferGeometry();
-    this.sharedGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
-
-    this.sharedMat = new THREE.LineBasicMaterial({
-      color: 0xdcf0e8,
-      transparent: true,
-      opacity: 0.28,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-
-    this.sparkleGeo = new THREE.BufferGeometry();
-    this.sparkleGeo.setAttribute('position', new THREE.Float32BufferAttribute(nodePts, 3));
-    this.sparkleMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
-        uOpacity: { value: 0.72 }
-      },
-      vertexShader: /* glsl */ `
-        uniform float uPixelRatio;
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(2.1 * uPixelRatio * (55.0 / max(3.0, -mv.z)), 1.4, 12.0);
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uOpacity;
-        void main() {
-          float d = length(gl_PointCoord - 0.5);
-          if (d > 0.5) discard;
-          float g = pow(max(0.0, 1.0 - d * 2.0), 2.4);
-          gl_FragColor = vec4(vec3(1.0, 0.96, 0.86), g * uOpacity);
-        }
-      `
-    });
+  constructor(count = 14) {
+    this.sharedGeo = new THREE.PlaneGeometry(2.1, 2.1);
 
     const rand = mulberry32(202612);
     for (let i = 0; i < count; i++) {
-      const grp = new THREE.Group();
-      const lines = new THREE.LineSegments(this.sharedGeo, this.sharedMat);
-      const nodes = new THREE.Points(this.sparkleGeo, this.sparkleMat);
-      grp.add(lines, nodes);
+      const phase = rand() * Math.PI * 2;
+      const warmth = rand(); // blend from icy-jade pearl to warm champagne gold
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uOpacity: { value: 0 },
+          uRot: { value: phase },
+          uWarmth: { value: warmth }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying float vDepthFade;
+          void main() {
+            vUv = uv;
+            // True camera-facing billboard so delicate 6-fold symmetry never collapses into an ugly edge-on needle
+            vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            float scale = length(modelViewMatrix[0].xyz);
+            mvCenter.xy += position.xy * scale;
+            // Gently soften ultra-close flakes for natural macro bokeh feel
+            vDepthFade = smoothstep(3.5, 11.0, -mvCenter.z);
+            gl_Position = projectionMatrix * mvCenter;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uOpacity;
+          uniform float uRot;
+          uniform float uWarmth;
+          varying vec2 vUv;
+          varying float vDepthFade;
 
-      // Keep crystal snowflakes delicately framed on the left/rear/high perimeter (never crossing the right-third finale subtitle!)
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            if (r >= 1.0) discard;
+
+            float c = cos(uRot);
+            float s = sin(uRot);
+            p = mat2(c, -s, s, c) * p;
+
+            // 6-fold radial symmetry folded into one 60-degree wedge
+            float a = atan(p.y, p.x);
+            float sector = 1.04719755; // PI / 3
+            float fa = abs(mod(a + sector * 0.5, sector) - sector * 0.5);
+            vec2 q = vec2(cos(fa), sin(fa)) * r;
+
+            // Softly feathered main crystal arm
+            float armMask = smoothstep(0.80, 0.62, q.x);
+            float spine = exp(-q.y * q.y * 420.0) * armMask;
+
+            // Two delicate 60-degree dendrite side-veins
+            vec2 b1 = q - vec2(0.30, 0.0);
+            float d1Proj = b1.x * 0.5 + b1.y * 0.866025;
+            float d1Perp = abs(-b1.x * 0.866025 + b1.y * 0.5);
+            float branch1 = exp(-d1Perp * d1Perp * 520.0) * smoothstep(0.0, 0.04, d1Proj) * smoothstep(0.32, 0.16, d1Proj);
+
+            vec2 b2 = q - vec2(0.54, 0.0);
+            float d2Proj = b2.x * 0.5 + b2.y * 0.866025;
+            float d2Perp = abs(-b2.x * 0.866025 + b2.y * 0.5);
+            float branch2 = exp(-d2Perp * d2Perp * 560.0) * smoothstep(0.0, 0.03, d2Proj) * smoothstep(0.22, 0.10, d2Proj);
+
+            // Inner hex diamond core & bokeh mist halo
+            float hexDist = max(q.x * 0.866025 + q.y * 0.5, q.x);
+            float hexRing = exp(-pow(hexDist - 0.19, 2.0) * 620.0) * 0.68;
+            float centerJewel = exp(-r * r * 36.0) * 0.72;
+            float bokehMist = exp(-r * r * 6.5) * 0.24 * smoothstep(1.0, 0.2, r);
+
+            float crystal = clamp(spine * 0.82 + branch1 * 0.65 + branch2 * 0.58 + hexRing + centerJewel, 0.0, 1.0);
+            float radialFade = smoothstep(1.0, 0.35, r);
+            float twinkle = 0.78 + 0.22 * sin(uTime * 2.2 + uRot * 2.0);
+
+            vec3 icePearl = vec3(0.84, 0.95, 0.91);
+            vec3 champagne = vec3(1.0, 0.92, 0.74);
+            vec3 col = mix(icePearl, champagne, 0.35 + uWarmth * 0.55);
+
+            float alpha = (crystal * 0.54 + bokehMist) * radialFade * twinkle * (0.45 + 0.55 * vDepthFade) * uOpacity;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+
+      const mesh = new THREE.Mesh(this.sharedGeo, mat);
+
+      // Keep delicate crystal snowflakes on the outer frame perimeter (clear of star topper & right-third finale text!)
       const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.3;
-      const dist = 10.0 + rand() * 16.0;
+      const dist = 11.5 + rand() * 15.5;
       let bx = Math.cos(angle) * dist;
       let bz = Math.sin(angle) * dist;
-      // Nudge any front-right flake away from the right-third typography corridor
-      if (bx > 3.5 && bz > 4.0) {
-        bx = -Math.abs(bx) - 2.0;
+      if (bx > 2.5 && bz > 2.5) {
+        bx = -Math.abs(bx) - 3.0;
       }
-      const scale = 0.45 + rand() * 0.65;
-      grp.scale.setScalar(scale);
+      if (Math.abs(bx) < 3.6 && Math.abs(bz) < 4.5) {
+        bx = bx >= 0 ? 5.2 : -5.2;
+      }
+      const scale = 0.52 + rand() * 0.56;
+      mesh.scale.setScalar(scale);
 
-      this.group.add(grp);
+      this.group.add(mesh);
       this.flakes.push({
-        mesh: grp,
+        mesh,
+        mat,
         baseX: bx,
         baseZ: bz,
-        startY: -5.0 + rand() * 22.0,
-        fallSpeed: 0.38 + rand() * 0.44,
-        rotSpeedX: (rand() - 0.5) * 0.55,
-        rotSpeedY: (rand() - 0.5) * 0.75,
-        rotSpeedZ: (rand() - 0.5) * 0.45,
-        phase: rand() * Math.PI * 2
+        startY: -4.0 + rand() * 22.0,
+        fallSpeed: 0.34 + rand() * 0.38,
+        rotSpeed: (rand() > 0.5 ? 1 : -1) * (0.16 + rand() * 0.24),
+        phase
       });
     }
   }
@@ -216,20 +254,14 @@ export class CrystallineSnowflakeSystem {
     this.group.visible = visibility > 0.01;
     if (!this.group.visible) return;
 
-    this.sharedMat.opacity = 0.26 * visibility;
-    this.sparkleMat.uniforms.uOpacity.value = 0.58 * visibility;
-
     for (const f of this.flakes) {
       const y = (((f.startY - ambientTime * f.fallSpeed) + 6.0) % 24.0 + 24.0) % 24.0 - 6.0;
-      const swayX = Math.sin(ambientTime * 0.45 + f.phase) * 1.2;
-      const swayZ = Math.cos(ambientTime * 0.38 + f.phase * 1.2) * 1.2;
+      const swayX = Math.sin(ambientTime * 0.42 + f.phase) * 1.15;
+      const swayZ = Math.cos(ambientTime * 0.36 + f.phase * 1.2) * 1.15;
       f.mesh.position.set(f.baseX + swayX, y, f.baseZ + swayZ);
-      // Keep snowflakes gracefully tilted within ±30 deg so their 6-pointed crystal filigree is ALWAYS visible (never edge-on needles!)
-      f.mesh.rotation.set(
-        Math.sin(ambientTime * 0.55 + f.phase) * 0.48,
-        Math.cos(ambientTime * 0.45 + f.phase * 1.3) * 0.48,
-        ambientTime * (0.28 + Math.abs(f.rotSpeedZ)) + f.phase
-      );
+      f.mat.uniforms.uTime.value = ambientTime;
+      f.mat.uniforms.uOpacity.value = 0.72 * visibility;
+      f.mat.uniforms.uRot.value = f.phase + ambientTime * f.rotSpeed;
     }
   }
 }

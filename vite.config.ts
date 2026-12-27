@@ -8,6 +8,13 @@ export default defineConfig({
     strictPort: false
   },
   build: {
-    target: 'es2022'
+    target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-three': ['three']
+        }
+      }
+    }
   }
 });

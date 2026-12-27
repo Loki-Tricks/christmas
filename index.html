@@ -4,11 +4,34 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NOËL · 圣夜黑金圣诞短片</title>
+  <meta name="description" content="纯代码 16:9 WebGL2 圣夜黑金圣诞电影短片 —— 星海之诞、极光云海驰骋、冰晶圣域生长、圣夜礼赞终章，内置原创 Web Audio 交响配乐与 1080p 导出。" />
+  <meta name="theme-color" content="#020608" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="NOËL · 圣夜黑金圣诞短片" />
+  <meta property="og:description" content="纯代码 16:9 WebGL2 圣夜黑金圣诞电影短片，四幕场景与原创交响配乐。" />
+  <meta property="og:url" content="https://loki-tricks.github.io/christmas/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="NOËL · 圣夜黑金圣诞短片" />
+  <meta name="twitter:description" content="纯代码 16:9 WebGL2 圣夜黑金圣诞电影短片，四幕场景与原创交响配乐。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
 </head>
 <body>
   <main class="cinema-viewport" id="cinemaViewport">
     <!-- Pure 16:9 Widescreen Cinema Frame -->
     <div class="cinema-frame" id="cinemaFrame" aria-label="16:9 纯代码圣诞电影画面"></div>
+
+    <!-- Subtle Auto-Fading Opening Sound Hint (tucks away cleanly after 3.8s or on click) -->
+    <button class="sound-hint" id="soundHint" type="button" aria-label="点击开启圣夜原声配乐">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5L6 9H2v6h4l5 4V5z" />
+        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      </svg>
+      <span>开启圣夜配乐</span>
+    </button>
 
     <!-- Subtle Bottom-Letterbox Cinema Transport Bar (Auto-hides while watching) -->
     <div class="player-bar" id="playerBar" role="region" aria-label="影片播控栏">

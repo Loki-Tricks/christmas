@@ -571,17 +571,27 @@ export class AuroraCloudSeaScene {
             return mix(mix(hash(n), hash(n + 1.0), f.x), mix(hash(n + 57.0), hash(n + 58.0), f.x), f.y);
           }
           void main() {
-            float r1 = noise(vec2(vUv.x * 20.0 + uTime * 0.16 + uPhase, vUv.y * 2.2));
-            float r2 = noise(vec2(vUv.x * 34.0 - uTime * 0.22 + uPhase, vUv.y * 3.5));
-            float rays = smoothstep(0.24, 0.92, r1 * 0.65 + r2 * 0.55);
-            float fadeX = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
-            float fadeY = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
-            vec3 emerald = vec3(0.018, 0.38, 0.22);
-            vec3 teal = vec3(0.025, 0.30, 0.28);
-            vec3 gold = vec3(0.84, 0.58, 0.15);
-            vec3 col = mix(emerald, teal, vUv.y);
-            col = mix(col, gold, smoothstep(0.52, 0.92, r2) * 0.55);
-            gl_FragColor = vec4(col, rays * fadeX * fadeY * 0.38);
+            // Authentic Nordic vertical silk curtain striations + bright undulating lower skirt
+            float wave = sin(vUv.x * 11.0 + uTime * 0.24 + uPhase) * 0.10;
+            float y = clamp(vUv.y + wave, 0.0, 1.0);
+            float curtainFine = noise(vec2(vUv.x * 46.0 + uTime * 0.16 + uPhase, y * 0.85));
+            float curtainMicro = noise(vec2(vUv.x * 86.0 - uTime * 0.22 + uPhase * 1.4, y * 1.15));
+            float fold = noise(vec2(vUv.x * 12.0 + uTime * 0.08 + uPhase, y * 0.55));
+            float rays = pow(clamp(curtainFine * 0.58 + curtainMicro * 0.42, 0.0, 1.0), 1.45) * (0.45 + 0.55 * fold);
+
+            float fadeX = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+            // Crisp glowing lower rim tapering silkily upward into velvet night sky
+            float skirt = smoothstep(0.0, 0.18, y) * exp(-max(0.0, y - 0.16) * 2.55);
+            float shimmerBand = smoothstep(0.10, 0.28, y) * smoothstep(0.68, 0.22, y);
+
+            vec3 deepEmerald = vec3(0.012, 0.34, 0.19);
+            vec3 brightJade = vec3(0.06, 0.56, 0.34);
+            vec3 warmGold = vec3(0.92, 0.68, 0.22);
+            vec3 col = mix(brightJade, deepEmerald, smoothstep(0.12, 0.72, y));
+            col = mix(col, warmGold, smoothstep(0.46, 0.88, curtainMicro) * (0.28 + 0.55 * shimmerBand));
+
+            float alpha = (0.22 + rays * 0.92) * skirt * fadeX * 0.46;
+            gl_FragColor = vec4(col, alpha);
           }
         `
       });

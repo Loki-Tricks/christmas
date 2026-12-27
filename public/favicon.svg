@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#0b2b20" />
+      <stop offset="62%" stop-color="#04110e" />
+      <stop offset="100%" stop-color="#020608" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff8df" />
+      <stop offset="45%" stop-color="#f4c76b" />
+      <stop offset="100%" stop-color="#c48320" />
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe7a6" stop-opacity="0.58" />
+      <stop offset="55%" stop-color="#d89b32" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#d89b32" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)" />
+  <rect x="1.2" y="1.2" width="61.6" height="61.6" rx="13.8" fill="none" stroke="#f0c874" stroke-opacity="0.28" stroke-width="1.2" />
+  <circle cx="32" cy="32" r="22" fill="url(#halo)" />
+  <!-- 4-point diamond Bethlehem star -->
+  <path d="M32 9 L35.6 28.4 L55 32 L35.6 35.6 L32 55 L28.4 35.6 L9 32 L28.4 28.4 Z" fill="url(#gold)" />
+  <!-- Delicate diagonal cross glints -->
+  <path d="M32 21 L33.6 30.4 L43 32 L33.6 33.6 L32 43 L30.4 33.6 L21 32 L30.4 30.4 Z" transform="rotate(45 32 32)" fill="#fff6d8" fill-opacity="0.72" />
+  <circle cx="32" cy="32" r="2.8" fill="#fffdf5" />
+</svg>

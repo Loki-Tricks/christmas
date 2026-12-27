@@ -29,6 +29,7 @@ const soundLabel = document.getElementById('soundLabel')!;
 const btnExport = document.getElementById('btnExport') as HTMLButtonElement;
 const exportLabel = document.getElementById('exportLabel')!;
 const btnFullscreen = document.getElementById('btnFullscreen') as HTMLButtonElement;
+const soundHint = document.getElementById('soundHint') as HTMLButtonElement;
 const toast = document.getElementById('cinemaToast')!;
 
 let toastTimer: number | null = null;
@@ -39,6 +40,20 @@ function showToast(msg: string): void {
   toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
 }
 
+let soundHintDismissed = false;
+function dismissSoundHint(): void {
+  soundHintDismissed = true;
+  soundHint.classList.remove('is-visible');
+}
+
+// Briefly reveal a calm sound-enable pill right after opening fade, then tuck away automatically
+window.setTimeout(() => {
+  if (!soundHintDismissed && !film.score.isEnabled()) {
+    soundHint.classList.add('is-visible');
+    window.setTimeout(() => soundHint.classList.remove('is-visible'), 4200);
+  }
+}, 650);
+
 function fmt(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const mm = Math.floor(s / 60).toString().padStart(2, '0');
@@ -48,12 +63,13 @@ function fmt(sec: number): string {
 
 // Auto-hide controls after 2.6s of inactivity so watching feels like a pure film
 let idleTimer: number | null = null;
+let isScrubbing = false;
 function revealControls(keepOpen = false): void {
   viewport.classList.add('is-controls-visible');
   if (idleTimer !== null) window.clearTimeout(idleTimer);
-  if (!keepOpen) {
+  if (!keepOpen && !isScrubbing) {
     idleTimer = window.setTimeout(() => {
-      if (!film.exporter.isExporting()) {
+      if (!film.exporter.isExporting() && !isScrubbing) {
         viewport.classList.remove('is-controls-visible');
       }
     }, 2600);
@@ -75,6 +91,7 @@ const film = new NoelCinemaFilm(frame, (st) => {
   iconSoundOff.classList.toggle('is-hidden', st.soundOn);
   btnSound.classList.toggle('is-active', st.soundOn);
   soundLabel.textContent = st.soundOn ? '配乐中' : '开启配乐';
+  if (st.soundOn) dismissSoundHint();
 
   btnExport.classList.toggle('is-recording', st.exporting);
   viewport.classList.toggle('is-exporting', st.exporting);
@@ -89,8 +106,7 @@ const film = new NoelCinemaFilm(frame, (st) => {
 // Pure viewing by default: keep controls hidden at start until pointer moves or film ends
 viewport.addEventListener('pointermove', () => revealControls(false));
 viewport.addEventListener('pointerdown', (e) => {
-  // Clicking the film frame toggles play/pause (and enables sound on first click if muted)
-  if ((e.target as HTMLElement).closest('.player-bar')) return;
+  if ((e.target as HTMLElement).closest('.player-bar, .sound-hint')) return;
   revealControls(false);
 });
 frame.addEventListener('click', async () => {
@@ -99,6 +115,14 @@ frame.addEventListener('click', async () => {
     showToast('已开启圣夜原声配乐');
   } else {
     film.togglePlay();
+  }
+});
+
+soundHint.addEventListener('click', async () => {
+  dismissSoundHint();
+  if (!film.score.isEnabled()) {
+    await film.toggleSound();
+    showToast('已开启圣夜原声配乐');
   }
 });
 
@@ -116,14 +140,14 @@ btnSound.addEventListener('click', async () => {
 btnExport.addEventListener('click', async () => {
   if (film.exporter.isExporting()) {
     film.exporter.stop();
-    showToast('已停止录制，正在保存视频');
+    showToast('已停止录制，正在保存 1080p 视频');
     return;
   }
   const ok = await film.exportFullFilm(() => {
-    showToast('完整 16:9 圣诞短片已导出完成');
+    showToast('完整 1080p 圣诞短片已导出完成');
   });
   if (ok) {
-    showToast('正在从头录制 36 秒四场景完整短片（含原声配乐），播完自动下载');
+    showToast('正在以 1920×1080 从头录制 36 秒完整短片（含原声配乐）');
   } else {
     showToast('当前浏览器暂不支持直接导出视频');
   }
@@ -137,12 +161,39 @@ btnFullscreen.addEventListener('click', () => {
   }
 });
 
-// Scrubber seek
-progressTrack.addEventListener('click', (e) => {
+// Smooth pointer-drag timeline scrubbing across all 4 scenes
+function seekFromClientX(clientX: number): void {
   const rect = progressTrack.getBoundingClientRect();
-  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
   film.seek(ratio * FILM_DURATION);
+}
+
+progressTrack.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  isScrubbing = true;
+  progressTrack.classList.add('is-dragging');
+  progressTrack.setPointerCapture(e.pointerId);
+  revealControls(true);
+  seekFromClientX(e.clientX);
 });
+
+progressTrack.addEventListener('pointermove', (e) => {
+  if (!isScrubbing) return;
+  seekFromClientX(e.clientX);
+});
+
+function endScrub(e: PointerEvent): void {
+  if (!isScrubbing) return;
+  isScrubbing = false;
+  progressTrack.classList.remove('is-dragging');
+  if (progressTrack.hasPointerCapture(e.pointerId)) {
+    progressTrack.releasePointerCapture(e.pointerId);
+  }
+  revealControls(false);
+}
+
+progressTrack.addEventListener('pointerup', endScrub);
+progressTrack.addEventListener('pointercancel', endScrub);
 
 window.addEventListener('keydown', (e) => {
   if (e.key === ' ') {

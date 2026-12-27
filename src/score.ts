@@ -165,6 +165,23 @@ export class CinemaScore {
     return this.enabled;
   }
 
+  public suspend(): void {
+    this.clearTimers();
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public resume(currentTime?: number): void {
+    if (!this.enabled || !this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (typeof currentTime === 'number') {
+      this.resetTimeline(currentTime);
+    }
+  }
+
   public resetTimeline(currentTime = 0): void {
     this.clearTimers();
     this.fired.clear();
