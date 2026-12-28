@@ -69,6 +69,13 @@ interface LoftSection {
   color: number;
 }
 
+interface LoftStyle {
+  rimColor?: number;
+  rimStrength?: number;
+  alphaScale?: number;
+  normalBlend?: boolean;
+}
+
 // Sculpt an organic anatomical volume along cross-section rings (shell-biased for crisp 3D silhouette!)
 function createSculptedLoft(
   sections: LoftSection[],
@@ -77,7 +84,8 @@ function createSculptedLoft(
   pointScale = 1.0,
   addContourLines = false,
   contourColor = 0xf7cf74,
-  contourOpacity = 0.24
+  contourOpacity = 0.24,
+  style: LoftStyle = {}
 ): THREE.Group {
   const group = new THREE.Group();
   const rand = mulberry32(seed);
@@ -112,7 +120,10 @@ function createSculptedLoft(
   const worldUp = new THREE.Vector3(0, 1, 0);
   const fallbackUp = new THREE.Vector3(0, 0, 1);
   const tmpCol = new THREE.Color();
-  const rimHighlight = new THREE.Color(0xfff1c4);
+  const rimHighlight = new THREE.Color(style.rimColor ?? 0xfff1c4);
+  const rimStrength = style.rimStrength ?? 0.28;
+  const alphaScale = style.alphaScale ?? 0.38;
+  const normalBlend = style.normalBlend ?? false;
 
   for (let i = 0; i < count; i++) {
     const u = rand();
@@ -134,8 +145,10 @@ function createSculptedLoft(
     pos[i * 3 + 2] = center.z + right.z * lx + up.z * ly;
 
     // Subtle dorsal rim lighting along upper silhouette for 3D sculptural depth
-    const topRim = Math.max(0, Math.sin(theta)) * 0.28;
-    tmpCol.lerp(rimHighlight, topRim);
+    const topRim = Math.max(0, Math.sin(theta)) * rimStrength;
+    if (topRim > 0.001) {
+      tmpCol.lerp(rimHighlight, topRim);
+    }
     col[i * 3] = tmpCol.r;
     col[i * 3 + 1] = tmpCol.g;
     col[i * 3 + 2] = tmpCol.b;
@@ -152,11 +165,12 @@ function createSculptedLoft(
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: normalBlend ? THREE.NormalBlending : THREE.AdditiveBlending,
     vertexColors: true,
     uniforms: {
       uTime: sharedReindeerTimeUniform,
-      uPixelRatio: sharedReindeerPixelRatioUniform
+      uPixelRatio: sharedReindeerPixelRatioUniform,
+      uAlphaScale: { value: alphaScale }
     },
     vertexShader: /* glsl */ `
       attribute float aSize;
@@ -167,21 +181,22 @@ function createSculptedLoft(
       varying float vTwinkle;
       void main() {
         vColor = color;
-        vTwinkle = 0.74 + 0.26 * sin(uTime * 4.4 + aPhase);
+        vTwinkle = 0.76 + 0.24 * sin(uTime * 4.4 + aPhase);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(aSize * (0.90 + vTwinkle * 0.14) * uPixelRatio * (68.0 / max(4.0, -mv.z)), 1.05, 8.8);
+        gl_PointSize = clamp(aSize * (0.90 + vTwinkle * 0.14) * uPixelRatio * (68.0 / max(4.0, -mv.z)), 1.05, 9.6);
         gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uAlphaScale;
       varying vec3 vColor;
       varying float vTwinkle;
       void main() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        float core = exp(-d * d * 38.0);
-        float halo = pow(max(0.0, 1.0 - d * 2.0), 2.7) * 0.28;
-        gl_FragColor = vec4(vColor, (core * 0.82 + halo) * vTwinkle * 0.38);
+        float core = exp(-d * d * 34.0);
+        float halo = pow(max(0.0, 1.0 - d * 2.0), 2.5) * 0.34;
+        gl_FragColor = vec4(vColor, clamp((core * 0.86 + halo) * vTwinkle * uAlphaScale, 0.0, 0.96));
       }
     `
   });
@@ -238,7 +253,9 @@ function createFiligreeCurve(
   seed: number,
   colorHex: number,
   pointScale = 1.0,
-  lineOpacity = 0.42
+  lineOpacity = 0.42,
+  normalBlend = false,
+  alphaScale = 0.46
 ): THREE.Group {
   const group = new THREE.Group();
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.5);
@@ -250,7 +267,7 @@ function createFiligreeCurve(
       color: colorHex,
       transparent: true,
       opacity: lineOpacity,
-      blending: THREE.AdditiveBlending,
+      blending: normalBlend ? THREE.NormalBlending : THREE.AdditiveBlending,
       depthWrite: false
     });
     group.add(new THREE.Line(lineGeo, lineMat));
@@ -280,11 +297,12 @@ function createFiligreeCurve(
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: normalBlend ? THREE.NormalBlending : THREE.AdditiveBlending,
       uniforms: {
         uTime: sharedReindeerTimeUniform,
         uColor: { value: new THREE.Color(colorHex) },
-        uPixelRatio: sharedReindeerPixelRatioUniform
+        uPixelRatio: sharedReindeerPixelRatioUniform,
+        uAlphaScale: { value: alphaScale }
       },
       vertexShader: /* glsl */ `
         attribute float aSize;
@@ -293,21 +311,22 @@ function createFiligreeCurve(
         uniform float uPixelRatio;
         varying float vTw;
         void main() {
-          vTw = 0.74 + 0.26 * sin(uTime * 4.0 + aPhase);
+          vTw = 0.78 + 0.22 * sin(uTime * 4.0 + aPhase);
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * uPixelRatio * (68.0 / max(4.0, -mv.z)), 1.0, 9.2);
+          gl_PointSize = clamp(aSize * uPixelRatio * (68.0 / max(4.0, -mv.z)), 1.0, 10.0);
           gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
+        uniform float uAlphaScale;
         varying float vTw;
         void main() {
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
-          float core = exp(-d * d * 36.0);
-          float halo = pow(max(0.0, 1.0 - d * 2.0), 2.5) * 0.30;
-          gl_FragColor = vec4(uColor, (core * 0.84 + halo) * vTw * 0.46);
+          float core = exp(-d * d * 34.0);
+          float halo = pow(max(0.0, 1.0 - d * 2.0), 2.5) * 0.34;
+          gl_FragColor = vec4(uColor, clamp((core * 0.88 + halo) * vTw * uAlphaScale, 0.0, 0.96));
         }
       `
     });
@@ -753,10 +772,12 @@ class ArticulatedReindeer {
   }
 }
 
-// ==================== ROYAL WINTER SANTA CLAUS (FATHER CHRISTMAS AT THE HELM) ====================
-// Sculpted in our signature black-gold & emerald royal palette with snowy-ivory fur trim,
-// flowing Father Christmas beard, wind-swept drooping Santa hat & bobbing pom-pom,
-// left hand firmly holding the golden reins, and right arm raised in a celebratory wave!
+// ==================== ICONIC ROYAL CRIMSON-AND-WHITE SANTA CLAUS ====================
+// Unmistakable Father Christmas silhouette: plump royal-crimson velvet coat & belly,
+// wide obsidian-black leather belt with glowing golden square buckle, plush snow-white fur trim,
+// rosy cheeks & button nose, golden round spectacles, voluminous snowy beard & curled handlebar mustache,
+// tall wind-swept crimson Santa hat with oversized bobbing white pom-pom,
+// left gloved hand firmly holding all 8 golden reins, right hand raised ringing a golden Christmas bell!
 class ArticulatedSanta {
   public readonly root = new THREE.Group();
   public readonly reinHandAnchor = new THREE.Object3D();
@@ -768,254 +789,437 @@ class ArticulatedSanta {
   private leftArmPivot = new THREE.Group();
   private rightArmPivot = new THREE.Group();
   private rightForearmPivot = new THREE.Group();
+  private bellPivot = new THREE.Group();
 
   constructor() {
     this.root.add(this.bodyPivot);
 
-    // 1. Regal Broad-Shouldered Winter Coat (Deep Royal Emerald Velvet + Burnished Gold Contour)
+    const crimsonStyle: LoftStyle = {
+      normalBlend: true,
+      alphaScale: 0.90,
+      rimColor: 0xffc978,
+      rimStrength: 0.14
+    };
+    const snowFurStyle: LoftStyle = {
+      normalBlend: true,
+      alphaScale: 0.94,
+      rimColor: 0xffffff,
+      rimStrength: 0.25
+    };
+    const beltBlackStyle: LoftStyle = {
+      normalBlend: true,
+      alphaScale: 0.95,
+      rimColor: 0x3b3530,
+      rimStrength: 0.12
+    };
+
+    // 1. Plump Iconic Crimson Velvet Coat & Jolly Round Santa Belly (unmistakable Father Christmas silhouette!)
     const coatTorso = createSculptedLoft(
       [
-        { x: 0, y: 0.00, z: -0.02, rx: 0.50, ry: 0.44, color: 0x0a5e40 },
-        { x: 0, y: 0.34, z: 0.06, rx: 0.58, ry: 0.50, color: 0x0e7450 }, // Warm jolly Father Christmas belly
-        { x: 0, y: 0.74, z: 0.04, rx: 0.55, ry: 0.42, color: 0x12845a },
-        { x: 0, y: 1.04, z: 0.00, rx: 0.46, ry: 0.30, color: 0xdca032 }
+        { x: 0, y: -0.08, z: -0.02, rx: 0.56, ry: 0.48, color: 0x991b1b },
+        { x: 0, y: 0.28, z: 0.10, rx: 0.68, ry: 0.60, color: 0xc81e1e }, // Iconic jolly round belly!
+        { x: 0, y: 0.68, z: 0.06, rx: 0.60, ry: 0.48, color: 0xdc2626 },
+        { x: 0, y: 1.04, z: 0.00, rx: 0.48, ry: 0.34, color: 0xb91c1c }
       ],
-      680,
+      1150,
       9001,
-      0.95,
+      1.04,
       true,
-      0xf6cf72,
-      0.28
+      0xf5c86b,
+      0.24,
+      crimsonStyle
     );
     this.bodyPivot.add(coatTorso);
 
-    // Plush Snowy-Ivory Fur Center Lapel & Shoulder Mantle Capelet Trim
-    const centerTrim = createFiligreeCurve(
+    // Wide Plush Snow-White Fur Coat Bottom Hem, Center Placket & Shoulder Capelet Trim
+    const centerPlacket = createSculptedLoft(
       [
-        new THREE.Vector3(0, 0.04, 0.44),
-        new THREE.Vector3(0, 0.38, 0.56),
-        new THREE.Vector3(0, 0.78, 0.48),
-        new THREE.Vector3(0, 1.04, 0.32)
+        { x: 0, y: -0.02, z: 0.52, rx: 0.13, ry: 0.08, color: 0xffffff },
+        { x: 0, y: 0.34, z: 0.69, rx: 0.14, ry: 0.08, color: 0xfffdf8 },
+        { x: 0, y: 0.72, z: 0.56, rx: 0.13, ry: 0.08, color: 0xffffff },
+        { x: 0, y: 1.00, z: 0.36, rx: 0.12, ry: 0.07, color: 0xfffdf8 }
       ],
-      85,
-      0.13,
+      190,
       9002,
-      0xfffbf0,
       1.08,
-      0.42
+      false,
+      0xffffff,
+      0,
+      snowFurStyle
     );
-    this.bodyPivot.add(centerTrim);
+    this.bodyPivot.add(centerPlacket);
 
     const shoulderFurPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      shoulderFurPts.push(new THREE.Vector3(Math.cos(a) * 0.52, 1.02 + Math.cos(a) * 0.04, Math.sin(a) * 0.36));
+    for (let i = 0; i <= 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      shoulderFurPts.push(new THREE.Vector3(Math.cos(a) * 0.55, 1.01 + Math.cos(a) * 0.04, Math.sin(a) * 0.40));
     }
-    this.bodyPivot.add(createFiligreeCurve(shoulderFurPts, 130, 0.11, 9003, 0xfffcf2, 1.12, 0.48));
+    this.bodyPivot.add(createFiligreeCurve(shoulderFurPts, 210, 0.15, 9003, 0xffffff, 1.24, 0.35, true, 0.90));
 
-    // Gilded Antique-Gold Belt & Luminous Ornate Buckle cinched around the waist
-    const beltPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      beltPts.push(new THREE.Vector3(Math.cos(a) * 0.59, 0.38, 0.06 + Math.sin(a) * 0.52));
-    }
-    this.bodyPivot.add(createFiligreeCurve(beltPts, 125, 0.06, 9004, 0xffdc7a, 1.05, 0.62));
+    // Wide Obsidian-Black Leather Belt Cinched Around the Belly + Big Glowing Golden Square Buckle!
+    const beltBand = createSculptedLoft(
+      [
+        { x: 0, y: 0.25, z: 0.10, rx: 0.70, ry: 0.62, color: 0x111318 },
+        { x: 0, y: 0.34, z: 0.10, rx: 0.71, ry: 0.63, color: 0x181b22 },
+        { x: 0, y: 0.43, z: 0.10, rx: 0.70, ry: 0.62, color: 0x111318 }
+      ],
+      340,
+      9004,
+      1.05,
+      false,
+      0x222222,
+      0,
+      beltBlackStyle
+    );
+    this.bodyPivot.add(beltBand);
 
     const bucklePts = [
-      new THREE.Vector3(-0.14, 0.28, 0.59),
-      new THREE.Vector3(0.14, 0.28, 0.59),
-      new THREE.Vector3(0.14, 0.48, 0.59),
-      new THREE.Vector3(-0.14, 0.48, 0.59),
-      new THREE.Vector3(-0.14, 0.28, 0.59)
+      new THREE.Vector3(-0.18, 0.22, 0.74),
+      new THREE.Vector3(0.18, 0.22, 0.74),
+      new THREE.Vector3(0.18, 0.46, 0.74),
+      new THREE.Vector3(-0.18, 0.46, 0.74),
+      new THREE.Vector3(-0.18, 0.22, 0.74)
     ];
-    this.bodyPivot.add(createFiligreeCurve(bucklePts, 48, 0.03, 9005, 0xfff6d4, 1.05, 0.80));
+    this.bodyPivot.add(createFiligreeCurve(bucklePts, 95, 0.045, 9005, 0xffe27a, 1.22, 0.92, false, 0.78));
+    const buckleGlow = createSoftStarGlow(0.56, 0xffd56e, 0xfff8df, 0.58);
+    buckleGlow.position.set(0, 0.34, 0.75);
+    this.bodyPivot.add(buckleGlow);
 
-    // 2. Head, Flowing Snowy-Ivory Father Christmas Beard & Iconic Wind-Swept Drooping Santa Hat!
-    this.headPivot.position.set(0, 1.22, 0.04);
+    // 2. Cheerful Rosy Face, Round Nose, Golden Spectacles, Voluminous Snowy Beard & Iconic Tall Red Santa Hat!
+    this.headPivot.position.set(0, 1.24, 0.06);
     this.bodyPivot.add(this.headPivot);
 
+    const faceStyle: LoftStyle = {
+      normalBlend: true,
+      alphaScale: 0.92,
+      rimColor: 0xffe6cc,
+      rimStrength: 0.16
+    };
     const head = createSculptedLoft(
       [
-        { x: 0, y: -0.02, z: 0.00, rx: 0.20, ry: 0.20, color: 0xf6cf9a },
-        { x: 0, y: 0.16, z: 0.04, rx: 0.24, ry: 0.23, color: 0xffe4bc },
-        { x: 0, y: 0.32, z: 0.00, rx: 0.19, ry: 0.18, color: 0xffecd0 }
+        { x: 0, y: -0.02, z: 0.00, rx: 0.24, ry: 0.24, color: 0xf0be96 },
+        { x: 0, y: 0.17, z: 0.04, rx: 0.28, ry: 0.27, color: 0xfbd3b0 },
+        { x: 0, y: 0.35, z: 0.00, rx: 0.23, ry: 0.22, color: 0xf7c9a2 }
       ],
-      195,
+      340,
       9006,
-      0.92,
-      false
+      1.02,
+      false,
+      0xffe4bc,
+      0,
+      faceStyle
     );
     this.headPivot.add(head);
 
-    // Luxurious Flowing Father Christmas Beard cascading gracefully down his chest
+    // Warm Rosy Cheeks & Jolly Round Button Nose
+    for (const side of [-1, 1]) {
+      const cheek = createSculptedLoft(
+        [
+          { x: side * 0.16, y: 0.12, z: 0.24, rx: 0.075, ry: 0.06, color: 0xe86c68 },
+          { x: side * 0.16, y: 0.16, z: 0.24, rx: 0.065, ry: 0.055, color: 0xf0827d }
+        ],
+        45,
+        9020 + side,
+        0.95,
+        false,
+        0xe86c68,
+        0,
+        { normalBlend: true, alphaScale: 0.85, rimStrength: 0.0 }
+      );
+      this.headPivot.add(cheek);
+
+      // Golden Wire-Rim Half-Moon Spectacles (iconic Santa detail!)
+      const specPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        specPts.push(new THREE.Vector3(side * 0.105 + Math.cos(a) * 0.058, 0.21 + Math.sin(a) * 0.052, 0.285));
+      }
+      this.headPivot.add(createFiligreeCurve(specPts, 24, 0.012, 9024 + side, 0xffe699, 0.72, 0.85));
+
+      // Bushy Snow-White Eyebrows
+      const brow = createFiligreeCurve(
+        [
+          new THREE.Vector3(side * 0.04, 0.275, 0.27),
+          new THREE.Vector3(side * 0.11, 0.295, 0.265),
+          new THREE.Vector3(side * 0.19, 0.275, 0.24)
+        ],
+        28,
+        0.04,
+        9028 + side,
+        0xffffff,
+        1.0,
+        0.5,
+        true,
+        0.92
+      );
+      this.headPivot.add(brow);
+    }
+
+    const nose = createSculptedLoft(
+      [
+        { x: 0, y: 0.13, z: 0.28, rx: 0.055, ry: 0.052, color: 0xe66a65 },
+        { x: 0, y: 0.16, z: 0.31, rx: 0.050, ry: 0.048, color: 0xf2847e }
+      ],
+      48,
+      9023,
+      0.95,
+      false,
+      0xe66a65,
+      0,
+      { normalBlend: true, alphaScale: 0.90, rimStrength: 0.0 }
+    );
+    this.headPivot.add(nose);
+
+    // Voluminous, Lush Snow-White Father Christmas Beard cascading proudly over the crimson chest!
     const beard = createSculptedLoft(
       [
-        { x: 0, y: 0.08, z: 0.18, rx: 0.25, ry: 0.14, color: 0xfffdf6 },
-        { x: 0, y: -0.10, z: 0.28, rx: 0.27, ry: 0.16, color: 0xfff9ea },
-        { x: 0, y: -0.32, z: 0.30, rx: 0.21, ry: 0.13, color: 0xfff4da },
-        { x: 0, y: -0.52, z: 0.22, rx: 0.10, ry: 0.08, color: 0xffe8b8 }
+        { x: 0, y: 0.12, z: 0.20, rx: 0.31, ry: 0.17, color: 0xffffff },
+        { x: 0, y: -0.06, z: 0.33, rx: 0.36, ry: 0.20, color: 0xfffefb },
+        { x: 0, y: -0.30, z: 0.39, rx: 0.31, ry: 0.18, color: 0xffffff },
+        { x: 0, y: -0.54, z: 0.36, rx: 0.21, ry: 0.13, color: 0xfffaf0 },
+        { x: 0, y: -0.72, z: 0.26, rx: 0.08, ry: 0.07, color: 0xfff3d8 }
       ],
-      260,
+      520,
       9007,
-      1.04,
-      true,
-      0xfffdf5,
-      0.34
+      1.12,
+      false,
+      0xffffff,
+      0,
+      snowFurStyle
     );
     this.headPivot.add(beard);
 
-    // Sculpted Curled Handlebar Mustache
+    // Big Fluffy Curled Snow-White Handlebar Mustache
     const mustache = createFiligreeCurve(
       [
-        new THREE.Vector3(-0.22, 0.07, 0.24),
-        new THREE.Vector3(-0.08, 0.11, 0.28),
-        new THREE.Vector3(0.00, 0.10, 0.29),
-        new THREE.Vector3(0.08, 0.11, 0.28),
-        new THREE.Vector3(0.22, 0.07, 0.24)
+        new THREE.Vector3(-0.30, 0.08, 0.28),
+        new THREE.Vector3(-0.14, 0.13, 0.35),
+        new THREE.Vector3(0.00, 0.10, 0.36),
+        new THREE.Vector3(0.14, 0.13, 0.35),
+        new THREE.Vector3(0.30, 0.08, 0.28)
       ],
-      56,
-      0.055,
+      110,
+      0.085,
       9008,
-      0xfffef8,
-      1.02,
-      0.52
+      0xffffff,
+      1.18,
+      0.45,
+      true,
+      0.94
     );
     this.headPivot.add(mustache);
 
-    // Iconic Plush Snowy-Ivory Fur Hat Brim Ring
+    // Thick Fluffy Snow-White Fur Santa Hat Brim Ring
     const brimPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      brimPts.push(new THREE.Vector3(Math.cos(a) * 0.27, 0.31, Math.sin(a) * 0.26));
+    for (let i = 0; i <= 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      brimPts.push(new THREE.Vector3(Math.cos(a) * 0.31, 0.34, Math.sin(a) * 0.30));
     }
-    this.headPivot.add(createFiligreeCurve(brimPts, 125, 0.085, 9009, 0xfffef8, 1.15, 0.56));
+    this.headPivot.add(createFiligreeCurve(brimPts, 220, 0.13, 9009, 0xffffff, 1.26, 0.45, true, 0.94));
 
-    // Iconic Sweeping Conical Santa Hat + Wind-Bobbing Pom-Pom!
-    this.hatTailPivot.position.set(0, 0.32, 0.0);
+    // Iconic Tall Sweeping Royal-Crimson Conical Santa Hat + Oversized Wind-Bobbing White Pom-Pom!
+    this.hatTailPivot.position.set(0, 0.35, 0.0);
     this.headPivot.add(this.hatTailPivot);
 
     const hatCone = createSculptedLoft(
       [
-        { x: 0, y: 0.00, z: 0.00, rx: 0.25, ry: 0.25, color: 0x0f7a54 },
-        { x: 0, y: 0.24, z: -0.08, rx: 0.20, ry: 0.20, color: 0x148c60 },
-        { x: 0, y: 0.46, z: -0.28, rx: 0.14, ry: 0.14, color: 0xdca032 },
-        { x: 0, y: 0.54, z: -0.58, rx: 0.08, ry: 0.08, color: 0xf4c864 },
-        { x: 0, y: 0.38, z: -0.84, rx: 0.04, ry: 0.04, color: 0xffe8a6 }
+        { x: 0, y: 0.00, z: 0.00, rx: 0.29, ry: 0.29, color: 0xb91c1c },
+        { x: 0, y: 0.28, z: -0.08, rx: 0.25, ry: 0.24, color: 0xdc2626 },
+        { x: 0, y: 0.56, z: -0.28, rx: 0.19, ry: 0.18, color: 0xdc2626 },
+        { x: 0, y: 0.72, z: -0.62, rx: 0.12, ry: 0.12, color: 0xc81e1e },
+        { x: 0, y: 0.60, z: -0.98, rx: 0.06, ry: 0.06, color: 0xef4444 },
+        { x: 0, y: 0.38, z: -1.20, rx: 0.04, ry: 0.04, color: 0xdc2626 }
       ],
-      245,
+      480,
       9010,
-      0.96,
+      1.04,
       true,
-      0xffe8a6,
-      0.42
+      0xffd88a,
+      0.26,
+      crimsonStyle
     );
     this.hatTailPivot.add(hatCone);
 
-    // Fluffy Glowing Snowy-Ivory Pom-Pom at the drooping hat tip!
+    // Oversized Fluffy Snow-White Pom-Pom bobbing playfully at the tip of Santa's hat!
     const pomPom = createSculptedLoft(
       [
-        { x: 0, y: 0.30, z: -0.88, rx: 0.11, ry: 0.11, color: 0xfffef8 },
-        { x: 0, y: 0.38, z: -0.88, rx: 0.14, ry: 0.14, color: 0xfffcf2 },
-        { x: 0, y: 0.46, z: -0.88, rx: 0.10, ry: 0.10, color: 0xfff6dd }
+        { x: 0, y: 0.22, z: -1.24, rx: 0.15, ry: 0.15, color: 0xffffff },
+        { x: 0, y: 0.34, z: -1.24, rx: 0.19, ry: 0.19, color: 0xffffff },
+        { x: 0, y: 0.46, z: -1.24, rx: 0.14, ry: 0.14, color: 0xfffcf2 }
       ],
-      90,
+      180,
       9011,
-      1.15,
-      false
+      1.26,
+      false,
+      0xffffff,
+      0,
+      snowFurStyle
     );
-    const pomGlow = createSoftStarGlow(0.46, 0xfff2cc, 0xffffff, 0.72);
-    pomGlow.position.set(0, 0.38, -0.88);
+    const pomGlow = createSoftStarGlow(0.62, 0xfff4d6, 0xffffff, 0.58);
+    pomGlow.position.set(0, 0.34, -1.24);
     this.hatTailPivot.add(pomPom, pomGlow);
 
-    // 3. Left Arm: Reaching Forward Firmly Holding ALL 8 Dynamic Golden Reins!
-    this.leftArmPivot.position.set(-0.48, 0.96, 0.04);
+    // 3. Left Arm: Crimson Sleeve + Plush White Fur Cuff + Black-Gold Mitten Holding ALL 8 Dynamic Golden Reins!
+    this.leftArmPivot.position.set(-0.54, 0.94, 0.06);
     this.bodyPivot.add(this.leftArmPivot);
 
-    const leftArm = createSculptedLoft(
+    const leftSleeve = createSculptedLoft(
       [
-        { x: 0.00, y: 0.00, z: 0.00, rx: 0.16, ry: 0.16, color: 0x0f7650 },
-        { x: 0.06, y: -0.20, z: 0.38, rx: 0.14, ry: 0.14, color: 0x12845a },
-        { x: 0.24, y: -0.26, z: 0.78, rx: 0.12, ry: 0.12, color: 0xfffbf0 }, // Fur wrist cuff
-        { x: 0.30, y: -0.24, z: 0.94, rx: 0.10, ry: 0.10, color: 0xf6cf72 }  // Gilded driver glove
+        { x: 0.00, y: 0.00, z: 0.00, rx: 0.19, ry: 0.19, color: 0xb91c1c },
+        { x: 0.06, y: -0.18, z: 0.38, rx: 0.17, ry: 0.17, color: 0xdc2626 },
+        { x: 0.20, y: -0.24, z: 0.72, rx: 0.15, ry: 0.15, color: 0xc81e1e }
       ],
-      175,
+      220,
       9012,
-      0.92,
+      1.0,
+      false,
+      0xf6cf72,
+      0,
+      crimsonStyle
+    );
+    const leftCuff = createSculptedLoft(
+      [
+        { x: 0.20, y: -0.24, z: 0.72, rx: 0.18, ry: 0.18, color: 0xffffff },
+        { x: 0.26, y: -0.24, z: 0.86, rx: 0.17, ry: 0.17, color: 0xfffef8 }
+      ],
+      95,
+      9032,
+      1.15,
+      false,
+      0xffffff,
+      0,
+      snowFurStyle
+    );
+    const leftMitten = createSculptedLoft(
+      [
+        { x: 0.26, y: -0.24, z: 0.86, rx: 0.12, ry: 0.11, color: 0x181b22 },
+        { x: 0.32, y: -0.23, z: 1.02, rx: 0.11, ry: 0.10, color: 0x242933 }
+      ],
+      70,
+      9033,
+      1.02,
       true,
       0xf6cf72,
-      0.26
+      0.32,
+      beltBlackStyle
     );
-    this.leftArmPivot.add(leftArm);
+    this.leftArmPivot.add(leftSleeve, leftCuff, leftMitten);
 
-    this.reinHandAnchor.position.set(0.32, -0.23, 0.98);
-    const reinKnotGlow = createSoftStarGlow(0.42, 0xffd56e, 0xfff9e6, 0.65);
+    this.reinHandAnchor.position.set(0.34, -0.22, 1.04);
+    const reinKnotGlow = createSoftStarGlow(0.45, 0xffd56e, 0xfff9e6, 0.62);
     reinKnotGlow.position.copy(this.reinHandAnchor.position);
     this.leftArmPivot.add(this.reinHandAnchor, reinKnotGlow);
 
-    // 4. Right Arm: Raised Heroically in a Joyful Father Christmas Wave!
-    this.rightArmPivot.position.set(0.48, 0.96, 0.04);
+    // 4. Right Arm: Raised High Waving & Ringing a Gleaming Golden Christmas Handbell!
+    this.rightArmPivot.position.set(0.54, 0.94, 0.06);
     this.bodyPivot.add(this.rightArmPivot);
 
     const rightUpper = createSculptedLoft(
       [
-        { x: 0.00, y: 0.00, z: 0.00, rx: 0.16, ry: 0.16, color: 0x0f7650 },
-        { x: 0.24, y: 0.16, z: 0.10, rx: 0.14, ry: 0.14, color: 0x12845a },
-        { x: 0.44, y: 0.32, z: 0.16, rx: 0.12, ry: 0.12, color: 0x148c60 }
+        { x: 0.00, y: 0.00, z: 0.00, rx: 0.19, ry: 0.19, color: 0xb91c1c },
+        { x: 0.25, y: 0.18, z: 0.10, rx: 0.17, ry: 0.17, color: 0xdc2626 },
+        { x: 0.46, y: 0.36, z: 0.16, rx: 0.15, ry: 0.15, color: 0xc81e1e }
       ],
-      105,
+      180,
       9013,
-      0.92,
-      true,
+      1.0,
+      false,
       0xf6cf72,
-      0.24
+      0,
+      crimsonStyle
     );
     this.rightArmPivot.add(rightUpper);
 
-    this.rightForearmPivot.position.set(0.44, 0.32, 0.16);
+    this.rightForearmPivot.position.set(0.46, 0.36, 0.16);
     this.rightArmPivot.add(this.rightForearmPivot);
 
     const rightForearm = createSculptedLoft(
       [
-        { x: 0.00, y: 0.00, z: 0.00, rx: 0.12, ry: 0.12, color: 0x12845a },
-        { x: 0.08, y: 0.28, z: 0.08, rx: 0.13, ry: 0.13, color: 0xfffcf2 }, // Plush snowy fur cuff
-        { x: 0.11, y: 0.44, z: 0.12, rx: 0.10, ry: 0.10, color: 0xffe49c }  // Waving gloved hand
+        { x: 0.00, y: 0.00, z: 0.00, rx: 0.15, ry: 0.15, color: 0xdc2626 },
+        { x: 0.06, y: 0.26, z: 0.06, rx: 0.14, ry: 0.14, color: 0xc81e1e }
       ],
-      110,
+      135,
       9014,
-      0.94,
-      true,
-      0xffe8a6,
-      0.30
+      1.0,
+      false,
+      0xf6cf72,
+      0,
+      crimsonStyle
     );
-    this.rightForearmPivot.add(rightForearm);
+    const rightCuff = createSculptedLoft(
+      [
+        { x: 0.06, y: 0.24, z: 0.06, rx: 0.18, ry: 0.18, color: 0xffffff },
+        { x: 0.09, y: 0.36, z: 0.08, rx: 0.17, ry: 0.17, color: 0xfffef8 }
+      ],
+      95,
+      9034,
+      1.16,
+      false,
+      0xffffff,
+      0,
+      snowFurStyle
+    );
+    const rightMitten = createSculptedLoft(
+      [
+        { x: 0.09, y: 0.36, z: 0.08, rx: 0.11, ry: 0.11, color: 0x181b22 },
+        { x: 0.11, y: 0.48, z: 0.10, rx: 0.10, ry: 0.10, color: 0x252a34 }
+      ],
+      65,
+      9035,
+      1.02,
+      true,
+      0xf6cf72,
+      0.32,
+      beltBlackStyle
+    );
+    this.rightForearmPivot.add(rightForearm, rightCuff, rightMitten);
 
-    this.waveHandAnchor.position.set(0.11, 0.48, 0.12);
-    const waveGlow = createSoftStarGlow(0.48, 0xffe08a, 0xfffcf2, 0.62);
-    waveGlow.position.copy(this.waveHandAnchor.position);
-    this.rightForearmPivot.add(this.waveHandAnchor, waveGlow);
+    // Gleaming Golden Christmas Handbell ringing in Santa's raised hand!
+    this.bellPivot.position.set(0.11, 0.50, 0.10);
+    const goldenBell = createSculptedLoft(
+      [
+        { x: 0, y: 0.02, z: 0, rx: 0.05, ry: 0.05, color: 0xffe8a6 },
+        { x: 0, y: 0.14, z: 0, rx: 0.12, ry: 0.12, color: 0xf5c85c },
+        { x: 0, y: 0.28, z: 0, rx: 0.20, ry: 0.20, color: 0xfff0b8 }
+      ],
+      95,
+      9036,
+      1.0,
+      true,
+      0xfff6d4,
+      0.68
+    );
+    const bellGlow = createSoftStarGlow(0.68, 0xffd76a, 0xfffdf2, 0.82);
+    bellGlow.position.set(0, 0.20, 0);
+    this.bellPivot.add(goldenBell, bellGlow);
+    this.rightForearmPivot.add(this.bellPivot);
+
+    this.waveHandAnchor.position.set(0.11, 0.68, 0.10);
+    this.rightForearmPivot.add(this.waveHandAnchor);
   }
 
   public update(ambientTime: number): void {
-    // Jolly rhythmic breathing & aerodynamic lean forward into the winter sky
-    this.bodyPivot.position.y = Math.sin(ambientTime * 5.0) * 0.045;
-    this.bodyPivot.rotation.x = 0.08 + Math.sin(ambientTime * 2.5) * 0.045;
+    // Jolly rhythmic breathing & proud forward lean as Santa pilots the sleigh
+    this.bodyPivot.position.y = Math.sin(ambientTime * 5.0) * 0.05;
+    this.bodyPivot.rotation.x = 0.06 + Math.sin(ambientTime * 2.5) * 0.045;
 
-    // Warm, charismatic head glance looking proudly ahead & slightly toward the camera
-    this.headPivot.rotation.y = Math.sin(ambientTime * 1.15) * 0.20;
-    this.headPivot.rotation.x = -0.05 + Math.cos(ambientTime * 2.4) * 0.05;
+    // Warm, charismatic head glance looking proudly ahead & smiling toward the audience
+    this.headPivot.rotation.y = Math.sin(ambientTime * 1.15) * 0.22;
+    this.headPivot.rotation.x = -0.04 + Math.cos(ambientTime * 2.4) * 0.05;
 
-    // Wind-whipped drooping Santa hat & bobbing pom-pom!
-    this.hatTailPivot.rotation.x = Math.sin(ambientTime * 6.2) * 0.14;
-    this.hatTailPivot.rotation.z = Math.cos(ambientTime * 4.8) * 0.12;
+    // Playful wind-whipped Santa hat tail & bouncing snow-white pom-pom!
+    this.hatTailPivot.rotation.x = Math.sin(ambientTime * 6.4) * 0.18;
+    this.hatTailPivot.rotation.z = Math.cos(ambientTime * 5.0) * 0.16;
 
-    // Left driver hand gently tugs/guides the golden reins in sync with the reindeer gallop
-    this.leftArmPivot.rotation.x = Math.sin(ambientTime * 5.2) * 0.09;
+    // Left driver hand gently tugs/guides the golden reins in sync with the 4 galloping stags
+    this.leftArmPivot.rotation.x = Math.sin(ambientTime * 5.2) * 0.10;
     this.leftArmPivot.rotation.y = Math.cos(ambientTime * 2.6) * 0.06;
 
-    // Right arm waves joyfully in a grand Father Christmas salute!
+    // Right arm waves joyfully & rings the golden Christmas handbell!
     this.rightArmPivot.rotation.z = Math.sin(ambientTime * 2.4) * 0.12;
-    this.rightForearmPivot.rotation.z = -0.18 + Math.sin(ambientTime * 4.6) * 0.34;
-    this.rightForearmPivot.rotation.x = Math.cos(ambientTime * 4.6) * 0.12;
+    this.rightForearmPivot.rotation.z = -0.14 + Math.sin(ambientTime * 5.2) * 0.36;
+    this.rightForearmPivot.rotation.x = Math.cos(ambientTime * 5.2) * 0.12;
+    this.bellPivot.rotation.z = Math.sin(ambientTime * 11.5) * 0.38;
   }
 }
 
@@ -1332,42 +1536,49 @@ export class ReindeerSleighRig {
       )
     );
 
-    // Warm golden stardust glow inside gift bay
-    const giftGlow = createSculptedLoft(
+    // Iconic overflowing vintage Christmas toy sack cinched with golden rope behind Santa!
+    const toySack = createSculptedLoft(
       [
-        { x: 0, y: 0.72, z: -1.42, rx: 0.66, ry: 0.44, color: 0xf4c45c },
-        { x: 0, y: 0.88, z: -1.04, rx: 0.62, ry: 0.48, color: 0xffe8a6 },
-        { x: 0, y: 0.68, z: -0.68, rx: 0.48, ry: 0.34, color: 0x34d399 }
+        { x: 0, y: 0.42, z: -1.48, rx: 0.68, ry: 0.56, color: 0x8a521e },
+        { x: 0, y: 0.86, z: -1.36, rx: 0.78, ry: 0.66, color: 0xb67630 },
+        { x: 0, y: 1.32, z: -1.24, rx: 0.46, ry: 0.42, color: 0xd49642 },
+        { x: 0, y: 1.54, z: -1.16, rx: 0.22, ry: 0.20, color: 0xffdf78 }, // Cinch neck
+        { x: 0, y: 1.70, z: -1.10, rx: 0.36, ry: 0.30, color: 0xc81e1e }  // Overflowing red/gold toy top
       ],
-      280,
+      480,
       670,
-      0.95,
-      false
+      1.02,
+      true,
+      0xffe49c,
+      0.34,
+      { normalBlend: true, alphaScale: 0.86, rimColor: 0xffe49c, rimStrength: 0.20 }
     );
-    this.sleighPivot.add(giftGlow);
+    this.sleighPivot.add(toySack);
 
-    // 5. Royal Winter Santa Claus seated heroically at the sleigh helm (driving reins + joyful wave!)
+    // 5. Iconic Royal Crimson-and-White Santa Claus standing tall & proud at the sleigh helm!
     this.santa = new ArticulatedSanta();
-    this.santa.root.position.set(0, 0.38, 0.14);
+    this.santa.root.position.set(0, 0.50, 0.24);
+    this.santa.root.scale.setScalar(1.24);
     this.sleighPivot.add(this.santa.root);
 
-    // 6. Flowing Starlight Cloak streaming gracefully from Santa's broad shoulders over the backrest!
-    const mCount = 280;
+    // 6. Flowing Royal-Crimson & Snow-Fur-Trimmed Santa Cloak streaming from his shoulders!
+    const mCount = 340;
     this.mantleBasePos = new Float32Array(mCount * 3);
     const mPos = new Float32Array(mCount * 3);
     const mCol = new Float32Array(mCount * 3);
     const mSz = new Float32Array(mCount);
     const mRand = mulberry32(688);
-    const cGold = new THREE.Color(0xffe6a0);
-    const cJade = new THREE.Color(0x34d399);
+    const cCrimson = new THREE.Color(0xc81e1e);
+    const cWhiteTrim = new THREE.Color(0xffffff);
+    const cGoldEdge = new THREE.Color(0xffe6a0);
     const cMix = new THREE.Color();
 
     for (let i = 0; i < mCount; i++) {
       const u = mRand(); // 0 at Santa's shoulders -> 1 trailing behind in winter wind
       const v = (mRand() - 0.5) * 2.0; // left/right cape width
-      const bx = v * (0.44 + u * 0.56);
-      const by = 1.44 - u * 0.52 + Math.cos(v * 1.4) * 0.14;
-      const bz = -0.14 - u * 2.75;
+      const bx = v * (0.56 + u * 0.64);
+      const by = 1.72 - u * 0.58 + Math.cos(v * 1.4) * 0.14;
+      const bz = -0.06 - u * 2.85;
       this.mantleBasePos[i * 3] = bx;
       this.mantleBasePos[i * 3 + 1] = by;
       this.mantleBasePos[i * 3 + 2] = bz;
@@ -1375,11 +1586,15 @@ export class ReindeerSleighRig {
       mPos[i * 3 + 1] = by;
       mPos[i * 3 + 2] = bz;
 
-      cMix.lerpColors(cGold, cJade, u * 0.35 + (Math.abs(v) > 0.72 ? 0.0 : 0.24));
+      if (Math.abs(v) > 0.80 || u > 0.88) {
+        cMix.lerpColors(cWhiteTrim, cGoldEdge, mRand() * 0.35);
+      } else {
+        cMix.copy(cCrimson).multiplyScalar(0.85 + mRand() * 0.25);
+      }
       mCol[i * 3] = cMix.r;
       mCol[i * 3 + 1] = cMix.g;
       mCol[i * 3 + 2] = cMix.b;
-      mSz[i] = (0.75 + mRand() * 0.85) * (1.0 - u * 0.35);
+      mSz[i] = (0.85 + mRand() * 0.90) * (1.0 - u * 0.28);
     }
     this.mantleGeo = new THREE.BufferGeometry();
     this.mantleGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
@@ -1388,7 +1603,7 @@ export class ReindeerSleighRig {
     const mMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       vertexColors: true,
       uniforms: { uPixelRatio: sharedReindeerPixelRatioUniform },
       vertexShader: /* glsl */ `
@@ -1398,7 +1613,7 @@ export class ReindeerSleighRig {
         void main() {
           vColor = color;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * uPixelRatio * (68.0 / max(4.0, -mv.z)), 1.0, 8.5);
+          gl_PointSize = clamp(aSize * uPixelRatio * (68.0 / max(4.0, -mv.z)), 1.1, 9.2);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -1407,8 +1622,8 @@ export class ReindeerSleighRig {
         void main() {
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
-          float g = exp(-d * d * 32.0);
-          gl_FragColor = vec4(vColor, g * 0.42);
+          float g = exp(-d * d * 28.0);
+          gl_FragColor = vec4(vColor, g * 0.78);
         }
       `
     });
@@ -1493,7 +1708,7 @@ export class ReindeerSleighRig {
       const bx = this.mantleBasePos[i];
       const by = this.mantleBasePos[i + 1];
       const bz = this.mantleBasePos[i + 2];
-      const tailDist = Math.max(0, -0.14 - bz) / 2.75;
+      const tailDist = Math.max(0, -0.06 - bz) / 2.85;
       arr[i] = bx + Math.sin(ambientTime * 6.5 - tailDist * 5.2 + by * 2.0) * 0.26 * tailDist;
       arr[i + 1] = by + Math.cos(ambientTime * 5.8 - tailDist * 4.6 + bx * 2.5) * 0.18 * tailDist;
       arr[i + 2] = bz;
